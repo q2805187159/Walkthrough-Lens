@@ -25,7 +25,7 @@
 ## 3. 目录规范（WXT srcDir 约定）
 
 ```
-E:\project\Walkthrough-Lens\
+Walkthrough-Lens/           # 仓库根目录
 ├── AGENTS.md                # 本文件（全局锚点）
 ├── docs/
 │   ├── architecture-rfc.md  # 架构 RFC（Stage 0 交付）

@@ -1,4 +1,4 @@
 #!/bin/sh
 # Stage 1 质量门禁（AGENTS.md §5「pre-commit 钩子强制」的落地）。
-# 只跑快速三件套；build（含产物校验）与 license:check 在合并前/CI 跑。
+# 只跑快速三件套；build（含产物校验）与 license:check 请在提交/推送前手动运行。
 pnpm lint && pnpm typecheck && pnpm test
