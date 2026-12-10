@@ -103,9 +103,9 @@ pnpm zip       # 可选：产出 .output/walkthrough-lens-<版本>-chrome.zip
 ### 三分钟上手
 
 1. **配置模型**：扩展详情页 →「扩展程序选项」进入设置页（Side Panel 处理区也有入口）。
-2. **选预设、填 Key**：在「快速使用预设」选择模型服务商，填入你的 API Key，保存连接后点「连通性与能力探测」。
+2. **选预设、填 Key**：在「快速使用预设」选择模型服务商，填入你的 API Key，点「保存连接」后可「测试连通性」，或用「拉取模型列表」核对模型 ID。
 3. **开始走查**：在目标页面呼出胶囊开始录制，边操作边口述，重要节点按 `Alt+Shift+M` 打点。
-4. **AI 整理**：回到 Side Panel，选择「处理录制」→ 选定转写方式 → 选择模型 Profile 与输出模板 →「AI 整理」。
+4. **AI 整理**：回到 Side Panel 的「Agent 对话」区，点「一键生成精美报告」（也可直接在聊天框描述整理意图）；需要更换语音转写时，在素材区点「重新转写」。
 5. **审核导出**：用键盘快捷键逐条确认/编辑事项，然后复制 Markdown 或下载交付包（工作台内聚焦时 `Ctrl+Shift+C` 快速复制）。
 
 ## 🔌 模型配置（BYOK）
@@ -149,7 +149,7 @@ pnpm zip       # 可选：产出 .output/walkthrough-lens-<版本>-chrome.zip
 
 ```bash
 pnpm dev            # WXT 开发模式（热更新）
-pnpm lint           # ESLint（含依赖许可证白名单检查）
+pnpm lint           # ESLint 静态检查
 pnpm typecheck      # tsc --noEmit
 pnpm test           # Vitest 单测（TDD 红绿）
 pnpm test:e2e       # Playwright 真机 e2e：加载扩展 + 真实 MediaRecorder/IndexedDB
@@ -159,8 +159,8 @@ pnpm license:check  # 依赖许可证审计（零 GPL 白名单）
 
 **工程约定**
 
-- **TDD 硬门槛**：任何行为变更先写失败测试；`src/ai/`、`src/state/`、`src/shared/` 核心分支行覆盖率 ≥ 85%（c8）。
-- **提交前五连绿**：`lint && typecheck && test && test:e2e && build` 全部通过才允许 commit（pre-commit 钩子强制）。
+- **TDD 硬门槛**：任何行为变更先写失败测试；`src/ai/`、`src/state/`、`src/report/`、`src/shared/` 核心分支行覆盖率 ≥ 85%（c8）。
+- **提交前门禁**：`lint && typecheck && test` 由 pre-commit 钩子强制；`test:e2e`、`build`、`license:check` 请在提交/推送前手动运行。
 - **Conventional Commits**：`feat:` / `fix:` / `docs:` / `test:` / `refactor:` / `chore:` / `build:`。
 - **装配层可测**：跨上下文装配逻辑集中在可注入假件的 wiring 层，Node 环境端到端可驱动。
 

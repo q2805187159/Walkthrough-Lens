@@ -104,9 +104,9 @@ pnpm zip       # optional: .output/walkthrough-lens-<version>-chrome.zip
 ### Your first walkthrough in three minutes
 
 1. **Configure a model** — extension details page → **Extension options** (also reachable from the Side Panel processing area).
-2. **Pick a preset, paste your key** — choose a provider under quick presets, enter your API key, save, then run the connectivity & capability probe.
+2. **Pick a preset, paste your key** — choose a provider under quick presets, enter your API key, click **Save connection**, then run **Test connectivity** (or **Fetch model list** to verify model IDs).
 3. **Record** — open the pill on the target page, narrate as you operate, and press `Alt+Shift+M` to mark key moments.
-4. **Assemble** — back in the Side Panel: **Process recording** → choose transcription → pick a model profile and output template → **AI assembly**.
+4. **Assemble** — back in the Side Panel's **Agent chat** area, click **Generate polished report** (one click), or simply describe your intent in the chat box; use **Re-transcribe** in the raw-assets drawer if you need different transcription.
 5. **Review & export** — confirm or edit items with keyboard shortcuts, then copy Markdown (`Ctrl+Shift+C` while the workbench is focused) or download a delivery package.
 
 ## 🔌 Model Configuration (BYOK)
@@ -150,7 +150,7 @@ Before every copy or download, the extension scans the text **locally** for plai
 
 ```bash
 pnpm dev            # WXT dev mode (hot reload)
-pnpm lint           # ESLint (includes the dependency-license whitelist check)
+pnpm lint           # ESLint static checks
 pnpm typecheck      # tsc --noEmit
 pnpm test           # Vitest unit tests (TDD red-green)
 pnpm test:e2e       # Playwright on-device e2e: loads the extension with real MediaRecorder/IndexedDB
@@ -160,8 +160,8 @@ pnpm license:check  # dependency license audit (GPL-free whitelist)
 
 **Engineering conventions**
 
-- **Hard TDD gate** — behavior changes start with a failing test; core branches in `src/ai/`, `src/state/`, and `src/shared/` hold ≥ 85% line coverage (c8).
-- **Five green gates before commit** — `lint && typecheck && test && test:e2e && build` must all pass (enforced by a pre-commit hook).
+- **Hard TDD gate** — behavior changes start with a failing test; core branches in `src/ai/`, `src/state/`, `src/report/`, and `src/shared/` hold ≥ 85% line coverage (c8).
+- **Gates before commit** — `lint && typecheck && test` are enforced by a pre-commit hook; run `test:e2e`, `build`, and `license:check` manually before pushing.
 - **Conventional Commits** — `feat:` / `fix:` / `docs:` / `test:` / `refactor:` / `chore:` / `build:`.
 - **Testable wiring** — cross-context assembly lives in injectable wiring layers that run end-to-end in Node with fake bindings.
 
