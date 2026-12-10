@@ -7,6 +7,7 @@
 *录屏走查 → 带标注截图与复现步骤的 AI 工作清单。*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/q2805187159/Walkthrough-Lens/actions/workflows/ci.yml/badge.svg)](https://github.com/q2805187159/Walkthrough-Lens/actions/workflows/ci.yml)
 [![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -161,7 +162,7 @@ pnpm license:check  # dependency license audit (GPL-free whitelist)
 **Engineering conventions**
 
 - **Hard TDD gate** — behavior changes start with a failing test; core branches in `src/ai/`, `src/state/`, `src/report/`, and `src/shared/` hold ≥ 85% line coverage (c8).
-- **Gates before commit** — `lint && typecheck && test` are enforced by a pre-commit hook; run `test:e2e`, `build`, and `license:check` manually before pushing.
+- **Gates before commit** — `lint && typecheck && test` are enforced by a pre-commit hook; `build` and `license:check` are enforced by CI on push/PR; run `test:e2e` locally before submitting.
 - **Conventional Commits** — `feat:` / `fix:` / `docs:` / `test:` / `refactor:` / `chore:` / `build:`.
 - **Testable wiring** — cross-context assembly lives in injectable wiring layers that run end-to-end in Node with fake bindings.
 

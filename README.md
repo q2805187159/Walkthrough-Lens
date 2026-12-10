@@ -7,6 +7,7 @@
 *Record, narrate, and turn walkthroughs into annotated, reproducible step-by-step reports.*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/q2805187159/Walkthrough-Lens/actions/workflows/ci.yml/badge.svg)](https://github.com/q2805187159/Walkthrough-Lens/actions/workflows/ci.yml)
 [![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -160,7 +161,7 @@ pnpm license:check  # 依赖许可证审计（零 GPL 白名单）
 **工程约定**
 
 - **TDD 硬门槛**：任何行为变更先写失败测试；`src/ai/`、`src/state/`、`src/report/`、`src/shared/` 核心分支行覆盖率 ≥ 85%（c8）。
-- **提交前门禁**：`lint && typecheck && test` 由 pre-commit 钩子强制；`test:e2e`、`build`、`license:check` 请在提交/推送前手动运行。
+- **提交前门禁**：`lint && typecheck && test` 由 pre-commit 钩子强制；`build` 与 `license:check` 由 CI 在 push/PR 时强制；`test:e2e` 建议提交前本地运行。
 - **Conventional Commits**：`feat:` / `fix:` / `docs:` / `test:` / `refactor:` / `chore:` / `build:`。
 - **装配层可测**：跨上下文装配逻辑集中在可注入假件的 wiring 层，Node 环境端到端可驱动。
 
