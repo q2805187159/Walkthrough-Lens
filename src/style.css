@@ -1,0 +1,209 @@
+@import 'tailwindcss';
+@import './ui/components.css';
+
+/* Keep theme selectors working across Tailwind dark utilities and semantic tokens. */
+@custom-variant dark (&:where(.dark, .dark *, [data-theme='dark'], [data-theme='dark'] *));
+
+/* ══════════════════════════════════════════════
+   Walkthrough Lens V2 统一 Design Token 体系
+   精确锁死规格书 §5.3 亮/暗双色色值
+   ══════════════════════════════════════════════ */
+@theme static {
+  --color-brand-50:  #EFF6FF;
+  --color-brand-100: #DBEAFE;
+  --color-brand-200: #BFDBFE;
+  --color-brand-300: #93C5FD;
+  --color-brand-400: #60A5FA;
+  --color-brand-500: #3B82F6;
+  --color-brand-600: #2563EB;
+  --color-brand-700: #1D4ED8;
+  --color-brand-800: #1E40AF;
+  --color-brand-900: #1E3A8A;
+
+  --spacing-0: 0px;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+
+  --font-size-label:   11px;
+  --font-size-caption: 12px;
+  --font-size-body:    13px;
+  --font-size-ui:      14px;
+  --font-size-heading: 15px;
+  --font-size-title:   17px;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 2px 8px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 10px 28px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+/* ══════════════════════════════════════════════
+   亮色模式精确色值（§5.3）
+   ══════════════════════════════════════════════ */
+:root {
+  --wl-radius-sm: 6px;
+  --wl-radius-md: 10px;
+  --wl-radius-lg: 14px;
+
+  --surface-0: #F6F8FB;
+  --surface-1: #FFFFFF;
+  --surface-2: #F1F5F9;
+
+  --text-primary:   #0F172A;
+  --text-secondary: #475569;
+  --text-muted:     #64748B;
+  --text-disabled:  #94A3B8;
+  --text-inverse:   #FFFFFF;
+
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.15);
+
+  --brand:   #2563EB;
+  --success: #10B981;
+  --warning: #F59E0B;
+  --danger:  #EF4444;
+
+  /* 语义别名映射到 V2 精确色值，确保全站组件统一 */
+  --surface:         var(--surface-0);
+  --surface-raised:  var(--surface-1);
+  --surface-sunken:  var(--surface-2);
+  --surface-overlay: rgba(255, 255, 255, 0.96);
+
+  --border: var(--border-subtle);
+
+  --accent:        var(--brand);
+  --accent-hover:  #1D4ED8;
+  --accent-active: #1E40AF;
+  --accent-subtle: rgba(37, 99, 235, 0.09);
+  --accent-muted:  rgba(37, 99, 235, 0.16);
+  --accent-text:   #1D4ED8;
+
+  --success-bg:   rgba(16, 185, 129, 0.10);
+  --success-text: #047857;
+  --warning-bg:   rgba(245, 158, 11, 0.12);
+  --warning-text: #B45309;
+  --danger-bg:    rgba(239, 68, 68, 0.10);
+  --danger-text:  #B91C1C;
+
+  --focus-ring: var(--brand);
+}
+
+/* ══════════════════════════════════════════════
+   暗色模式精确色值（高级深空石墨，§5.3）
+   ══════════════════════════════════════════════ */
+[data-theme='dark'],
+.dark {
+  --surface-0: #0B0E14;
+  --surface-1: #12161F;
+  --surface-2: #1A202C;
+
+  --text-primary:   #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted:     #64748B;
+  --text-disabled:  #475569;
+  --text-inverse:   #FFFFFF;
+
+  --border-subtle: rgba(248, 250, 252, 0.08);
+  --border-strong: rgba(248, 250, 252, 0.16);
+
+  --brand:   #3B82F6;
+  --success: #10B981;
+  --warning: #F59E0B;
+  --danger:  #EF4444;
+
+  --surface:         var(--surface-0);
+  --surface-raised:  var(--surface-1);
+  --surface-sunken:  var(--surface-2);
+  --surface-overlay: rgba(18, 22, 31, 0.96);
+
+  --border: var(--border-subtle);
+
+  --accent:        #2563EB;
+  --accent-hover:  #3B82F6;
+  --accent-active: #1D4ED8;
+  --accent-subtle: rgba(59, 130, 246, 0.16);
+  --accent-muted:  rgba(59, 130, 246, 0.24);
+  --accent-text:   #93C5FD;
+
+  --success-bg:   rgba(16, 185, 129, 0.14);
+  --success-text: #34D399;
+  --warning-bg:   rgba(245, 158, 11, 0.15);
+  --warning-text: #FBBF24;
+  --danger-bg:    rgba(239, 68, 68, 0.16);
+  --danger-text:  #F87171;
+
+  --focus-ring: var(--brand);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    background: var(--surface-0);
+    color: var(--text-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+@keyframes blink-cursor {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+@keyframes pulse-opacity {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.45; }
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}

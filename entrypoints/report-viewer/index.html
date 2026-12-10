@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Walkthrough Lens 报告</title>
+    <style>
+      :root {
+        --rv-bg: #f6f8fb;
+        --rv-bar: #ffffff;
+        --rv-border: rgba(15, 23, 42, 0.1);
+        --rv-text: #0f172a;
+        --rv-muted: #475569;
+        --rv-surface: #f1f5f9;
+        --rv-brand: #2563eb;
+        --rv-brand-hover: #1d4ed8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --rv-bg: #0b0e14;
+          --rv-bar: #12161f;
+          --rv-border: rgba(248, 250, 252, 0.12);
+          --rv-text: #f1f5f9;
+          --rv-muted: #94a3b8;
+          --rv-surface: #1a202c;
+          --rv-brand: #3b82f6;
+          --rv-brand-hover: #60a5fa;
+        }
+      }
+      :root[data-theme='dark'] {
+        --rv-bg: #0b0e14;
+        --rv-bar: #12161f;
+        --rv-border: rgba(248, 250, 252, 0.12);
+        --rv-text: #f1f5f9;
+        --rv-muted: #94a3b8;
+        --rv-surface: #1a202c;
+        --rv-brand: #3b82f6;
+        --rv-brand-hover: #60a5fa;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--rv-bg);
+        color: var(--rv-text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      .rv-toolbar {
+        height: 44px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 16px;
+        background: var(--rv-bar);
+        border-bottom: 1px solid var(--rv-border);
+      }
+      .rv-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        flex: 1;
+      }
+      .rv-title {
+        margin: 0;
+        font-size: 13.5px;
+        font-weight: 700;
+        color: var(--rv-text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .rv-version {
+        height: 28px;
+        padding: 0 8px;
+        border-radius: 7px;
+        border: 1px solid var(--rv-border);
+        background: var(--rv-surface);
+        color: var(--rv-text);
+        font-size: 12px;
+        font-family: inherit;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .rv-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .rv-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid var(--rv-border);
+        background: var(--rv-surface);
+        color: var(--rv-text);
+        font-size: 12px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .rv-btn:hover {
+        border-color: var(--rv-brand);
+      }
+      .rv-btn-primary {
+        background: var(--rv-brand);
+        border-color: var(--rv-brand);
+        color: #ffffff;
+      }
+      .rv-btn-primary:hover {
+        background: var(--rv-brand-hover);
+        border-color: var(--rv-brand-hover);
+      }
+      #viewer-frame {
+        flex: 1;
+        width: 100%;
+        min-height: 0;
+        border: 0;
+        display: block;
+      }
+      #viewer-status {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        font-size: 14px;
+        color: var(--rv-muted);
+      }
+      @media print {
+        .rv-toolbar {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="rv-toolbar" id="rv-toolbar" hidden>
+      <div class="rv-left">
+        <span class="rv-title" id="rv-title">Walkthrough Lens 报告</span>
+        <select class="rv-version" id="rv-version-select" aria-label="切换报告版本" hidden></select>
+      </div>
+      <div class="rv-actions">
+        <button type="button" class="rv-btn rv-btn-primary" id="rv-copy-ai">复制给 AI</button>
+        <button type="button" class="rv-btn" id="rv-print">导出 PDF / 打印</button>
+        <button type="button" class="rv-btn" id="rv-download-html">下载离线 HTML</button>
+        <button type="button" class="rv-btn" id="rv-copy-md">复制 Markdown</button>
+      </div>
+    </header>
+    <div id="viewer-status" role="status">正在加载报告…</div>
+    <iframe
+      id="viewer-frame"
+      title="Walkthrough Lens 全屏报告"
+      sandbox="allow-same-origin"
+      hidden
+    ></iframe>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

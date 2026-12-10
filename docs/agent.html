@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>录屏走查浏览器插件 · 本地 Agent 分阶段开发手册</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, pre, .font-mono {
+      font-family: var(--font-mono);
+    }
+    .prompt-box {
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.65;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="mobile-menu-btn" type="button" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="切换导航菜单">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <a href="#/overview" class="flex items-center gap-2.5 min-w-0 group">
+          <span class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0 group-hover:bg-blue-600 transition-colors">
+            <i data-lucide="video" class="w-4 h-4"></i>
+          </span>
+          <div class="truncate">
+            <div class="text-sm font-semibold text-slate-900 truncate">Walkthrough Lens · 录屏走查插件</div>
+            <div class="text-xs text-slate-500 truncate hidden sm:block">本地 Agent (Codex + superpowers) 分阶段开发与多模态架构手册</div>
+          </div>
+        </a>
+      </div>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="hidden md:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full text-xs font-medium text-slate-700">
+          <span>开发进度</span>
+          <span id="header-progress-text" class="font-mono font-semibold text-blue-700">0 / 7</span>
+        </div>
+        <button id="reset-progress-btn" type="button" class="text-xs text-slate-500 hover:text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 transition-colors" title="重置本地勾选进度">
+          重置进度
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Shell -->
+  <div class="flex-1 max-w-7xl w-full mx-auto flex relative">
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-14 left-0 z-40 w-72 h-[calc(100vh-3.5rem)] bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="p-4 border-b border-slate-100">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-600 mb-1.5">
+          <span>总体阶段进度</span>
+          <span id="sidebar-progress-pct" class="font-mono text-blue-700 font-semibold">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div id="sidebar-progress-bar" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto scrollbar-thin p-3 space-y-1"></nav>
+
+      <div class="p-3 border-t border-slate-100 bg-slate-50/70 text-[11px] text-slate-500 leading-relaxed">
+        <div class="font-semibold text-slate-700 mb-0.5">会话执行建议</div>
+        每个 Stage 请开启<strong>全新本地 Agent 会话</strong>，配合根目录 <code class="text-slate-700">AGENTS.md</code> 与 <code class="text-slate-700">superpowers</code> 逐阶段验收。
+      </div>
+    </aside>
+
+    <!-- Main View Container -->
+    <main id="app-main" class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 overflow-x-hidden"></main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+      <span id="toast-msg">已复制到剪贴板</span>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'walkthrough_lens_manual_state_v1';
+
+    const OPEN_SOURCE_MATRIX = [
+      {
+        module: '插件工程框架',
+        project: 'WXT',
+        url: 'https://wxt.dev/',
+        license: 'MIT',
+        strategy: '直接缝合',
+        note: 'MV3 原生支持 Side Panel、Offscreen Document 与 createShadowRootUi 样式隔离'
+      },
+      {
+        module: '录屏与混音架构',
+        project: 'Chrome Offscreen + audio-capture-pro',
+        url: 'https://github.com/pabitra-senpai/audio-capture-pro',
+        license: 'MIT 参考',
+        strategy: '参考魔改',
+        note: 'tabCapture / getDisplayMedia + 麦克风 AudioContext 混音 + IndexedDB 5 秒切片防崩溃（另参考 chrome-meeting-recording-extension）'
+      },
+      {
+        module: '悬浮条与标注交互',
+        project: 'Screenity / Crikket',
+        url: 'https://github.com/alyssaxuu/screenity',
+        license: 'GPL-3.0 / MIT',
+        strategy: '仅参考 UX（禁抄 GPL 代码）',
+        note: '借鉴点击波纹、临时画笔与悬浮胶囊动线；严禁将 GPL-3.0 代码直接拷贝进仓库'
+      },
+      {
+        module: 'DOM 选择器与定位',
+        project: 'antonmedv/finder + Playwright Locators',
+        url: 'https://github.com/antonmedv/finder',
+        license: 'MIT / Apache-2.0',
+        strategy: '直接缝合 + 封装',
+        note: '优先输出 data-testid → getByRole → getByLabel → getByText → finder 最短唯一 CSS 选择器'
+      },
+      {
+        module: '源码位置探针',
+        project: 'react-grab / show-component / vue-dom-hints',
+        url: 'https://github.com/sidorares/show-component',
+        license: 'MIT',
+        strategy: '缝合 + 多框架适配',
+        note: 'React 18 读 _debugSource；React 19 读 _debugStack + Source Map 解析；Vue 读 __vueParentComponent.type.__file'
+      },
+      {
+        module: '双轨语音转写 (ASR)',
+        project: 'Transformers.js v3 (WebGPU Whisper) + 云端 ASR',
+        url: 'https://github.com/huggingface/transformers.js/',
+        license: 'Apache-2.0',
+        strategy: '双轨可切换',
+        note: '支持云端 Whisper / Groq / Gemini Audio，及浏览器端本地离线 WebGPU Whisper 隐私转写'
+      },
+      {
+        module: '多模态 AI 统一接入',
+        project: 'Vercel AI SDK (@ai-sdk/openai-compatible 等)',
+        url: 'https://ai-sdk.dev/providers/openai-compatible-providers',
+        license: 'Apache-2.0',
+        strategy: '直接缝合 + 模态适配层',
+        note: '统一接入 Gemini、OpenAI/Codex、xAI Grok、智谱 GLM 及任意自定义 Base URL + API Key + Model ID'
+      },
+      {
+        module: '下游自动化测试协议',
+        project: 'Playwright Test Agents / Midscene.js / Stagehand',
+        url: 'https://playwright.dev/docs/test-agents',
+        license: 'Apache-2.0 / MIT',
+        strategy: '协议兼容输出',
+        note: '导出含标注截图的 AUTOMATION_TEST_SPEC.md + test-spec.json，直接供自动化测试 Agent 执行'
+      }
+    ];
+
+    const MODEL_PRESETS = [
+      {
+        id: 'glm-4.6v',
+        name: '智谱 GLM-4.6V / 5V-Turbo',
+        badge: '国产多模态 · 支持视频',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+        modelId: 'glm-4.6v',
+        videoSupport: 'openai_video_url',
+        mixedVideoAndImage: false,
+        multiImage: true,
+        maxImages: 10,
+        nativeAudio: false,
+        extraBody: '{ "thinking": { "type": "enabled" } }',
+        docUrl: 'https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.6v',
+        docLabel: '智谱 GLM-4.6V 官方文档',
+        notes: '支持 video_url 与 image_url，但官方文档明确限制「不支持同时理解文件、视频和图像」；且本地录屏 Blob 无公网 URL，长视频或超大体积时需自动降级为 Tier 2 关键帧图集。'
+      },
+      {
+        id: 'gemini-2.5-pro',
+        name: 'Google Gemini 2.5 Pro / Flash',
+        badge: '原生视频+音频 · Files API',
+        protocol: 'google_gemini',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+        modelId: 'gemini-2.5-pro',
+        videoSupport: 'gemini_files_api',
+        mixedVideoAndImage: true,
+        multiImage: true,
+        maxImages: 24,
+        nativeAudio: true,
+        extraBody: '{}',
+        docUrl: 'https://ai.google.dev/gemini-api/docs/generate-content/video-understanding',
+        docLabel: 'Gemini 视频理解官方文档',
+        notes: '支持 Inline Data (<100MB) 与 Files API (免费 2GB / 付费 20GB)，同时原生理解视频画面与音轨，可在长录屏场景下按需启用原生视频或省流关键帧双模式。'
+      },
+      {
+        id: 'openai-codex',
+        name: 'OpenAI GPT / Codex 系列',
+        badge: '多图强推理 · 无原生视频',
+        protocol: 'openai_native',
+        baseUrl: 'https://api.openai.com/v1',
+        modelId: 'gpt-4.1 / codex',
+        videoSupport: 'none',
+        mixedVideoAndImage: false,
+        multiImage: true,
+        maxImages: 16,
+        nativeAudio: false,
+        extraBody: '{}',
+        docUrl: 'https://ai-sdk.dev/docs/foundations/providers-and-models',
+        docLabel: 'Vercel AI SDK Provider 文档',
+        notes: '不支持直接上传视频流；采用 Tier 2 关键帧图集（预画点击红圈与时间戳角标）+ 语音转写剧本 + DOM/源码线索，结合 request_extra_frame 工具按需补帧。'
+      },
+      {
+        id: 'xai-grok',
+        name: 'xAI Grok Vision 系列',
+        badge: 'OpenAI 兼容 · 多图视觉',
+        protocol: 'xai_grok',
+        baseUrl: 'https://api.x.ai/v1',
+        modelId: 'grok-4',
+        videoSupport: 'none',
+        mixedVideoAndImage: false,
+        multiImage: true,
+        maxImages: 12,
+        nativeAudio: false,
+        extraBody: '{}',
+        docUrl: 'https://docs.x.ai/developers/rest-api-reference/inference',
+        docLabel: 'xAI REST API 官方文档',
+        notes: '兼容 OpenAI 接口，具备视觉理解与工具调用能力；默认走 Tier 2 关键帧图集 + 语音转写 + 源码线索剧本。'
+      },
+      {
+        id: 'low-img-vlm',
+        name: '低多图限额 VLM / 本地 Ollama Vision',
+        badge: '单轮限 ≤4 图 · 拼图压缩',
+        protocol: 'openai_compatible',
+        baseUrl: 'http://127.0.0.1:11434/v1',
+        modelId: 'qwen2.5vl:7b',
+        videoSupport: 'none',
+        mixedVideoAndImage: false,
+        multiImage: true,
+        maxImages: 4,
+        nativeAudio: false,
+        extraBody: '{}',
+        docUrl: 'https://ai-sdk.dev/providers/openai-compatible-providers',
+        docLabel: 'OpenAI-Compatible 适配指南',
+        notes: '单次请求仅允许少量图片或显存受限时，自动触发 Tier 3 故事板拼图（Contact Sheet）：将每 4–6 张关键帧拼为带编号网格大图再送入模型。'
+      },
+      {
+        id: 'text-only',
+        name: 'DeepSeek / 纯文本推理模型',
+        badge: '无视觉能力 · 纯文本兜底',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://api.deepseek.com/v1',
+        modelId: 'deepseek-reasoner',
+        videoSupport: 'none',
+        mixedVideoAndImage: false,
+        multiImage: false,
+        maxImages: 0,
+        nativeAudio: false,
+        extraBody: '{}',
+        docUrl: 'https://ai-sdk.dev/providers/openai-compatible-providers',
+        docLabel: 'OpenAI-Compatible 适配指南',
+        notes: '无图像/视频能力时自动切入 Tier 4：仅发送高精度语音转写 + DOM 语义树 + 报错栈 + React/Vue 源码路径，由插件本地按时间戳自动把高清截图绑定回事项卡片。'
+      }
+    ];
+
+    const STAGES = [
+      {
+        id: 'stage-0',
+        num: 'Stage 0',
+        shortTitle: '开源核验与架构 RFC',
+        title: 'Stage 0：开源版本核验、仓库 AGENTS.md 与异构多模态架构 RFC',
+        summary: '在写任何业务代码之前，先在线核验全部开源依赖版本与协议合规性，确立 MV3 进程通信与 BYOK 异构模态路由 RFC，并产出全局锚点 AGENTS.md。',
+        sessionTip: '新会话 1 · 使用 superpowers:brainstorming + writing-plans',
+        deliverables: ['仓库根目录 AGENTS.md', 'docs/architecture-rfc.md（含 MV3 状态机与四级模态路由协议）', 'docs/license-audit.md（零 GPL 依赖核验表）'],
+        keyLinks: [
+          { label: '口喷鸡 Blurt (MIT)', url: 'https://github.com/AGIHunt/blurt' },
+          { label: 'WXT Framework', url: 'https://wxt.dev/' },
+          { label: 'Vercel AI SDK OpenAI-Compatible', url: 'https://ai-sdk.dev/providers/openai-compatible-providers' },
+          { label: '智谱 GLM-4.6V 官方文档', url: 'https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.6v' }
+        ],
+        checklist: [
+          '在线核验 WXT、Vercel AI SDK（含 @ai-sdk/openai-compatible）、antonmedv/finder、@huggingface/transformers、idb、jszip、zod 的最新稳定版与兼容性',
+          '确认所有引入依赖均为 MIT / Apache-2.0 / ISC，零 GPL-3.0 代码引入（Screenity 仅作 UX 参考）',
+          '在 docs/architecture-rfc.md 中定稿 6 层 MV3 架构、IndexedDB 分片方案与四级异构模型模态路由状态机',
+          '在根目录创建 AGENTS.md，明确目录边界、质量门禁命令、MV3 禁区与防模型幻觉红线'
+        ],
+        prompt: `你现在是本仓库的主架构师，请使用 superpowers 工作流（brainstorming → writing-plans）执行「录屏走查浏览器插件（Walkthrough Lens）」的 Stage 0：开源调研核验与架构 RFC。
+
+【产品核心目标】
+打造一款 Chromium MV3 浏览器插件，核心参考开源项目「口喷鸡 Blurt」（https://github.com/AGIHunt/blurt）的「边录屏边口头吐槽 → 自动拆成带标注截图、复现步骤、疑似代码位置的事项清单 + 键盘极速审核」范式，并在浏览器端实现：
+1. 支持录制当前标签页（带 DOM / Console / Network / React 18&19 & Vue 源码探针）或桌面窗口/全屏（兼容本地软件走查）。
+2. 录制中提供符合人体工程学的 Shadow DOM 悬浮胶囊（呼吸灯、实时音量波形、打点、临时画笔、暂停/继续、完成、带防误触二次确认的取消）。
+3. 录制完成后在 Chrome Side Panel 内通过通用双视图（结构化事项清单 + 自由图文文档画布）与多轮多模态 AI 对话，按用户任意意图整理录屏（首发内置「录屏走查」预设，并支持用户自定义输出模板或自由口述生成 SOP 教程、竞品评审、功能测试规格、复盘报告等任意带图文档）。
+4. 支持用户完全自定义配置任意 AI 模型的 Base URL、API Key、Model ID（如智谱 GLM-4.6V/5V-Turbo、Gemini、OpenAI/Codex、xAI Grok、DeepSeek、本地 Ollama 等），并内置「四级异构模态自适应路由引擎」处理“有的模型支持视频、有的仅支持多图、有的限图数、有的仅支持纯文本”的差异。
+
+【本阶段任务（Stage 0）】
+1. 请先联网搜索并核验以下拟缝合开源库的最新稳定版本、Chrome MV3 兼容性及开源协议（严禁引入 GPL 传染代码，Screenity 仅作交互参考）：
+   - WXT (wxt.dev)
+   - Vercel AI SDK (ai, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/xai, @ai-sdk/openai-compatible)
+   - antonmedv/finder、sidorares/show-component (React 19 _debugStack + Source Map)、aidenybai/react-grab、privatenumber/vue-dom-hints
+   - @huggingface/transformers (WebGPU Whisper 浏览器端离线转写)
+   - idb、jszip、zod、lucide-react、tailwindcss
+2. 编写 docs/architecture-rfc.md，明确：
+   - 6 层 MV3 运行时架构（Background Service Worker / Offscreen Document / Content Script Shadow DOM / Main World Probe / Side Panel / IndexedDB）与消息协议；
+   - BYOK 自定义模型配置中心（含 Chrome MV3 Background 代理绕过 CORS 与按需 chrome.permissions.request 动态域名授权）；
+   - 四级异构模态路由引擎（Tier 1 原生视频含 Gemini Files API 与 GLM video_url 互斥隔离与体积降级 / Tier 2 关键帧图集+语音剧本 / Tier 3 拼图故事板 / Tier 4 纯文本兜底）。
+3. 在仓库根目录编写 AGENTS.md 作为后续所有 Stage 的全局上下文锚点，明确目录规范、TDD 要求、pnpm 质量门禁命令与 MV3 工程禁区。
+
+【验收标准】
+- 本阶段不写业务实现代码，仅产出经过核验的 AGENTS.md 与 docs/architecture-rfc.md。
+- 所有开源库均附带真实版本号与 License 核验结论，零 GPL 依赖。`
+      },
+      {
+        id: 'stage-1',
+        num: 'Stage 1',
+        shortTitle: 'WXT 脚手架与数据契约',
+        title: 'Stage 1：WXT 工程脚手架、核心 Zod Schema、模型注册表与质量门禁',
+        summary: '搭建 WXT + React + TypeScript + Tailwind 工程骨架，建立 Vitest + Playwright 质量门禁，并完成会话、事件、事项及 BYOK 模型配置 Schema 与 IndexedDB 封装。',
+        sessionTip: '新会话 2 · 读取 AGENTS.md + docs/architecture-rfc.md，采用 TDD',
+        deliverables: ['WXT MV3 可加载工程骨架', 'src/types/schema.ts（全量 Zod 契约含 ModelProfile & CapabilityProfile）', 'src/storage/db.ts（IndexedDB 分片存储与配额管理）', 'Vitest 单元测试与 Playwright 扩展烟雾测试'],
+        keyLinks: [
+          { label: 'WXT 官方文档', url: 'https://wxt.dev/' },
+          { label: 'WXT 单元测试指南', url: 'https://wxt.dev/guide/essentials/unit-testing' }
+        ],
+        checklist: [
+          'pnpm dev / pnpm build 产出合法 MV3 扩展包，可在 chrome://extensions 无报错加载',
+          'src/types/schema.ts 完整定义 WalkthroughSession、TranscriptSegment、CapturedEvent、WalkthroughIssue、ModelProfile、ModelCapabilityProfile',
+          'src/storage/db.ts 支持录屏 Blob 分片写入、按会话清理与 7 天自动过期策略',
+          'pnpm typecheck、pnpm lint、pnpm test 全部绿灯通过'
+        ],
+        prompt: `请先阅读仓库根目录 AGENTS.md 与 docs/architecture-rfc.md，使用 superpowers 工作流（writing-plans → TDD → code-review）执行 Stage 1：WXT 工程脚手架、核心 Schema 与质量门禁。
+
+【本阶段目标】
+1. 使用 WXT 初始化 Chrome MV3 扩展工程（React + TypeScript + Tailwind CSS），配置好 background、offscreen、content、probe (world: MAIN)、sidepanel 与 options/permission 引导页基础入口。
+2. 建立完整质量门禁脚本：pnpm typecheck、pnpm lint (ESLint + Prettier)、pnpm test (Vitest) 以及基础的扩展构建验证。
+3. 在 src/types/schema.ts 中使用 zod 定义全部核心数据契约（保持精简、强类型、可序列化）：
+   - WalkthroughSession（底层完全通用、不绑定单一业务场景：含 mode: 'tab'|'screen'、outputTemplateId、userGoalPrompt、pageContext、status）
+   - OutputTemplatePreset（可插拔输出模板注册表：支持用户自定义名称、System Prompt、期望输出视图 'checklist' | 'document' | 'hybrid'，内置「录屏走查」「SOP 图文教程」「功能测试规格」「竞品/体验评审」「自由对话」示例预设）
+   - TranscriptSegment（带 startMs / endMs 与可选 words 词级时间戳）
+   - CapturedEvent（click/input/navigation/manual_mark/annotation_draw/console_error/network_error，含 playwrightLocator、cssSelector、boundingBox、sourceHint）
+   - StructuredItem & GeneratedDocument（通用双形态产物：StructuredItem 支持任意类型事项如 bug/action/step/insight/note，含截图、步骤、可选源码线索、原话溯源、confidence 与 reviewStatus；GeneratedDocument 支持自由 Markdown 富图文文档与多版本快照）
+   - ModelProfile 与 ModelCapabilityProfile（支持用户自定义 profileName、protocol、baseUrl、apiKey、modelId、customHeaders、extraBody，以及 supportsNativeVideo、supportsMixedVideoAndImage、supportsMultiImage、maxImagesPerTurn、supportsNativeAudio、supportsStructuredOutput、supportsToolCalling、maxPayloadMB）
+4. 在 src/storage/db.ts 中基于 idb 封装 IndexedDB：
+   - 支持 mediaChunks 分片表（防长录屏 OOM）、screenshots 表（原图与压缩图分离）、sessions / events / transcripts / issues / chatMessages 表；
+   - 实现存储配额读取与一键清空/按天数清理方法。
+5. 在 src/storage/modelProfiles.ts 中实现内置预设模板（智谱 GLM-4.6V/5V-Turbo、Gemini 2.5 Pro、OpenAI/Codex、xAI Grok、DeepSeek、Ollama）与自定义增删改查逻辑（存入 chrome.storage.local）。
+
+【验收标准】
+- pnpm typecheck / pnpm lint / pnpm test 全部通过；
+- Schema 校验测试与 IndexedDB 读写/分片/清理测试全部绿灯；
+- pnpm build 生成的 MV3 扩展目录可在 Chrome 开发者模式下零报错加载。`
+      },
+      {
+        id: 'stage-2',
+        num: 'Stage 2',
+        shortTitle: 'MV3 录屏与防崩溃引擎',
+        title: 'Stage 2：MV3 录屏核心引擎（Offscreen + 双模式采集 + 混音 + 防崩溃落盘）',
+        summary: '攻克 MV3 最核心的音视频采集难题：Service Worker 状态机持久化、Offscreen 混音录制、独立纯净人声轨、麦克风权限引导页以及每 5 秒分片落盘。',
+        sessionTip: '新会话 3 · 重点验证 Service Worker 休眠恢复与音画同步',
+        deliverables: ['Background 全局状态机（chrome.storage.session 持久化）', 'Offscreen 录屏与 AudioContext 双轨混音引擎', '独立麦克风权限引导页', '单标签页 (tabCapture) + 桌面窗口/全屏 (getDisplayMedia) 双模式'],
+        keyLinks: [
+          { label: 'Chrome Offscreen API', url: 'https://developer.chrome.com/docs/extensions/reference/api/offscreen' },
+          { label: 'audio-capture-pro (参考)', url: 'https://github.com/pabitra-senpai/audio-capture-pro' },
+          { label: 'chrome-meeting-recording-extension (参考)', url: 'https://github.com/kstroevsky/chrome-meeting-recording-extension' },
+          { label: 'Recall.ai MV3 tabCapture 指南', url: 'https://www.recall.ai/blog/how-to-build-a-chrome-recording-extension' }
+        ],
+        checklist: [
+          '单标签页模式下通过 tabCapture 静默启动录制，且被测网页声音仍可在扬声器正常播放（不静音）',
+          '录制同时输出两路音频：混合音轨（写入视频用于回放）+ 纯净麦克风单声道轨（专供 ASR 转写，免受网页背景音干扰）',
+          '首次使用麦克风自动引导至可见权限页授权，解决 Offscreen 无法弹权限窗的 MV3 限制',
+          '完整支持开始、暂停、继续、完成、取消状态机，每 5 秒 timeslice 切片写入 IndexedDB',
+          '录制中人为重载 Service Worker 后，状态可从 chrome.storage.session 恢复且已录分片不丢失'
+        ],
+        prompt: `请先阅读 AGENTS.md 与 docs/architecture-rfc.md，使用 superpowers 工作流执行 Stage 2：MV3 录屏核心引擎。
+
+【本阶段目标】
+1. 在 Background Service Worker 中实现录制状态机（IDLE → PREPARING → RECORDING → PAUSED → PROCESSING → READY / CANCELLED），所有状态与当前 sessionId 实时持久化至 chrome.storage.session，防止 SW 30 秒休眠导致状态丢失。
+2. 实现 Offscreen Document 幂等管理与录屏混音引擎（参考 audio-capture-pro 与 chrome-meeting-recording-extension 的 MV3 架构）：
+   - 模式 A（当前标签页）：SW 调用 chrome.tabCapture.getMediaStreamId 获取 streamId → Offscreen 获取标签页音视频流 + getUserMedia 麦克风流；
+   - 模式 B（桌面软件 / 全屏）：在具备用户手势的可见扩展页调用 getDisplayMedia 调起系统屏幕/窗口选择器，支持录制任意本地软件；
+   - AudioContext 音频管线：将标签页音频直通 AudioContext.destination（避免录制时用户听不到网页声音），混合音轨送入视频 MediaRecorder，同时独立录制一路纯净麦克风音轨（供后续高精度 ASR），并每 100ms 计算一次 RMS 音量电平广播给悬浮条波形组件；
+   - 内存防 OOM：MediaRecorder 设置 timeslice = 5000ms，每次 ondataavailable 立即异步写入 IndexedDB 的 mediaChunks 表并释放内存引用。
+3. 实现首次麦克风权限引导页：检测麦克风权限未授予时自动打开可见扩展页完成授权，再切回 Offscreen 静默采集。
+4. 完整支持 Pause / Resume / Finish / Cancel（取消时彻底释放 MediaStream tracks、关闭 Offscreen 并清理该会话临时分片）。
+
+【验收标准】
+- 状态机单元测试与分片持久化测试全部通过；
+- 真实 Chrome 环境下可录制 1 分钟以上带网页声音与麦克风讲解的视频，中途暂停/继续后音画保持同步，结束后可在 Side Panel 播放合并后的回放视频；
+- 录制中途在 chrome://extensions 手动重启 Service Worker，恢复后仍能正常结束并保留已录数据。`
+      },
+      {
+        id: 'stage-3',
+        num: 'Stage 3',
+        shortTitle: '人体工程学悬浮 UI 与源码探针',
+        title: 'Stage 3：人体工程学悬浮胶囊 UI、屏幕标注与网页深度探针',
+        summary: '打造零遮挡、免样式污染的底部悬浮控制条与点击波纹/临时画笔，同时在网页主环境注入 React 18/19 与 Vue 源码定位探针和异常捕获器。',
+        sessionTip: '新会话 4 · 重点确保 Shadow DOM 样式免疫与 React 19 Source Map 定位',
+        deliverables: ['Shadow DOM 悬浮控制胶囊（纯 px 单位、拖拽磁吸、静默半透明、防误触取消）', '点击波纹与 2.5 秒自动渐隐画笔标注层', 'Isolated World DOM/Playwright 选择器事件采集器', 'Main World React 18/19 & Vue 源码位置 + Console/Network 探针'],
+        keyLinks: [
+          { label: 'WXT createShadowRootUi', url: 'https://wxt.dev/guide/essentials/content-scripts.html' },
+          { label: 'WXT Shadow DOM FAQ', url: 'https://wxt.dev/guide/resources/faq' },
+          { label: 'antonmedv/finder', url: 'https://github.com/antonmedv/finder' },
+          { label: 'sidorares/show-component (React 19)', url: 'https://github.com/sidorares/show-component' },
+          { label: 'aidenybai/react-grab', url: 'https://github.com/aidenybai/react-grab' }
+        ],
+        checklist: [
+          '悬浮胶囊使用 WXT createShadowRootUi + 纯 px 尺寸，在自定义 html font-size 网站及深浅色网站均无缩放错乱',
+          '悬浮胶囊具备：红点呼吸灯+计时、实时 4 柱声波静音按钮、打点按钮、临时画笔开关、暂停/继续、翠绿完成按钮、带二次确认气泡的取消按钮',
+          '画笔圈选松手瞬间自动触发高清截帧，并在 2.5 秒后渐隐不遮挡网页后续操作；悬浮条自身点击绝不被记录为页面事件',
+          '点击输入框采集时，password / 信用卡 / data-sensitive 字段强制脱敏为 [REDACTED]',
+          'Main World 探针在 React 18 (_debugSource)、React 19 (_debugStack + Source Map) 与 Vue 3 (__vueParentComponent) 中可捕获组件栈与源码路径，同时捕获 console.error 与 HTTP >= 400 请求'
+        ],
+        prompt: `请先阅读 AGENTS.md 与 docs/architecture-rfc.md，使用 superpowers 工作流执行 Stage 3：人体工程学悬浮胶囊 UI、屏幕标注与网页深度探针。
+
+【本阶段目标】
+1. 使用 WXT createShadowRootUi 实现录制中悬浮控制胶囊（所有样式强制使用 px 单位，彻底规避宿主网站修改 html font-size 导致 rem 变形）：
+   - 默认定位在视口底部居中偏下（bottom: 20px），支持左侧拖拽句柄自由拖动并贴边磁吸；3 秒无悬停自动降透明度至 0.78，悬停恢复 1.0；
+   - 控件排布（从左到右）：状态呼吸灯+等宽计时器（暂停变琥珀黄虚线框）| 麦克风实时 4 柱声波+静音 (Alt+V) | 手动打点 (Alt+M) | 临时画笔开关 (Alt+D) | 暂停/继续 (Alt+P) | 完成主按钮 (翠绿高亮, Alt+S) | 分割线 + 取消按钮（录制 >5 秒点击时在上方弹出紧凑二次确认气泡，防误触）；
+   - 配套视觉反馈：左键点击波纹动画（300ms 扩散高亮环）、临时荧光红画笔/方框（松手瞬间触发截帧并在 2.5 秒后自动渐隐）、以及胶囊上方可折叠的单行实时字幕浮条占位。
+2. 实现 Isolated World 交互事件采集器：
+   - 监听 click、input（防抖聚合，遇到 password / cc / data-sensitive 强制记为 [REDACTED]）、路由变化、手动打点与画笔标注；
+   - 忽略所有带 data-walkthrough-ignore="true" 的插件自身 UI 事件；
+   - 集成 antonmedv/finder 并封装 Playwright 语义化定位优先级生成器（data-testid → getByRole → getByLabel → getByText → finder 最短唯一 CSS）。
+3. 实现 Main World 源码与异常探针（entrypoints/probe.content.ts, world: 'MAIN'）：
+   - 参考 sidorares/show-component、aidenybai/react-grab 与 vue-dom-hints：
+     * React 18 读取 fiber._debugSource；
+     * React 19（已移除 _debugSource）读取 fiber._debugStack 并尝试结合页面 Source Map 解析原始文件路径与行号；
+     * Vue 2/3 读取 __vueParentComponent.type.__file 或 __vue__；
+     * 无框架或生产压缩环境优雅降级为组件名/DOM 选择器 + 触发的 API 路径；
+   - 无侵入拦截 console.error、window.onerror、unhandledrejection 以及 status >= 400 的 fetch / XHR，通过 window.postMessage 传回 Isolated World 并附带相对录制起点的 timestampMs；录制结束彻底还原原生方法。
+4. 遇到 chrome:// 或 Chrome Web Store 等受保护页面无法注入脚本时，友好提示用户切换至「桌面窗口/全屏模式」。
+
+【验收标准】
+- 单元测试覆盖 Playwright 选择器优先级、敏感输入框脱敏、DOM 忽略过滤与 Source Map 栈帧解析；
+- 在本地 React 19 / Vue 3 测试页及主流复杂网站实测：悬浮条样式零变形，点击按钮并模拟 500 接口与 console.error 后，IndexedDB 事件表完整记录坐标、定位器、源码路径与异常详情。`
+      },
+      {
+        id: 'stage-4',
+        num: 'Stage 4',
+        shortTitle: '双轨转写与智能抽帧标注',
+        title: 'Stage 4：语音转写双轨引擎、关键帧自动抽图标注与故事板拼图器',
+        summary: '实现云端高速 ASR + 浏览器端本地 WebGPU Whisper 双轨转写，构建基于 Canvas 的智能关键帧抽取、热点标注、故事板拼图（Contact Sheet）与本地隐私脱敏管线。',
+        sessionTip: '新会话 5 · 为 Stage 5 四级异构模型路由准备好全部多模态物料引擎',
+        deliverables: ['双轨 ASR 适配层（云端 Whisper/Groq/Gemini + 本地 Transformers.js WebGPU Whisper）', '智能关键帧抽取与自动热点标注器（Offscreen Canvas）', '故事板网格拼图器（2x2 / 3x2 Contact Sheet，服务 Tier 3 低多图限额模型）', '本地正则隐私脱敏器'],
+        keyLinks: [
+          { label: 'Transformers.js v3 (GitHub)', url: 'https://github.com/huggingface/transformers.js/' },
+          { label: 'WebGPU Whisper 官方指南', url: 'https://huggingface.co/docs/transformers.js/guides/webgpu' }
+        ],
+        checklist: [
+          '支持云端 OpenAI-compatible /audio/transcriptions（兼容 Whisper / Groq / 自定义中转）与 Gemini Audio 转写，返回精确 startMs/endMs',
+          '支持在 Offscreen/Worker 中运行 @huggingface/transformers WebGPU Whisper 本地离线转写，并展示首次模型下载进度条',
+          '关键帧抽取器综合手动打点、画笔瞬间、点击/报错事件及桌面模式帧差法（Scene Change Detection），支持 1.5 秒去重合并与按需补抽帧（extractFrameAt(ms)）',
+          'Canvas 标注器自动在截图上叠加半透明点击红圈、元素高亮框与时间戳角标，同时保留干净原图供导出',
+          '提供 Contact Sheet 拼图生成器（将 4–6 张关键帧拼为带时间戳标题的网格图）与本地正则脱敏器（手机号/邮箱/Token/银行卡）',
+          '任何转写失败均保留 IndexedDB 原始音视频并允许一键重试或切换 ASR Provider'
+        ],
+        prompt: `请先阅读 AGENTS.md 与 docs/architecture-rfc.md，使用 superpowers 工作流执行 Stage 4：双轨语音转写、关键帧抽图标注与故事板拼图引擎。
+
+【本阶段目标】
+1. 实现统一双轨 ASR 引擎（src/asr/）：
+   - 云端轨道：支持使用独立配置或复用主模型的 OpenAI-Compatible /audio/transcriptions 接口（OpenAI Whisper、Groq Whisper、智谱/中转站）及 Gemini 原生音频转写，优先请求 verbose_json 拿精确段落与词级时间戳；
+   - 本地隐私轨道：集成 @huggingface/transformers（WebGPU Whisper），支持在 Offscreen/Worker 中本地离线转写（带首次下载进度与缓存管理，不上传任何音频）；
+   - 失败容错：转写超时采用指数退避重试，彻底失败时绝对保留 IndexedDB 中的原始音视频分片，允许用户切换 Provider 重试。
+2. 实现智能关键帧抽取与自动标注引擎（src/media/keyframeExtractor.ts）：
+   - 候选时间戳筛选策略：手动打点/画笔标注（必选）> 报错事件时刻 > 语音活跃区间内的核心点击/路由切换 > 桌面软件模式下的 Canvas 帧差法（Scene Change Detection）+ 语音段落中点；
+   - 1.5 秒时间窗去重合并，控制默认密度为每分钟 4–8 帧；
+   - 使用离屏 Canvas 在关键帧上自动绘制半透明点击波纹红圈、元素 boundingBox 边框与右上角编号时间戳徽章（如 IMG_03 · 01:24）；同时存两份：原图（供导出/人工编辑）与压缩图（长边 ≤ 1280px，JPEG/WebP 82%，供模型读取）；
+   - 暴露单帧按需抽取函数 extractFrameAt(sessionId, timestampMs)，供 Stage 5 对话 Agent 调用 request_extra_frame 补看细节。
+3. 实现故事板拼图生成器（src/media/contactSheet.ts）：
+   - 专为 Tier 3（单轮图片数受限的 VLM，如限制 1–4 张图）设计：可将每 4 张（2×2）或 6 张（3×2）关键帧拼接为一张带清晰编号与时间戳标题栏的高清故事板大图。
+4. 实现本地正则隐私脱敏器（src/privacy/redactor.ts）：
+   - 可一键开启/关闭，在发送文本给云端模型前自动脱敏手机号、邮箱、身份证、银行卡号、Bearer Token 与常见 API Key。
+
+【验收标准】
+- 单元测试覆盖时间戳去重算法、帧差法阈值、Contact Sheet 网格拼接坐标与正则脱敏规则；
+- 输入一段 2 分钟中英混说录屏（含点击与报错），可稳定产出带时间戳的转写分段与标注清晰的关键帧集合。`
+      },
+      {
+        id: 'stage-5',
+        num: 'Stage 5',
+        shortTitle: '自定义模型配置与多轮工作台',
+        title: 'Stage 5：BYOK 自定义模型配置中心、四级异构模态路由与 Side Panel 多轮工作台',
+        summary: '构建用户自定义 URL/Key/Model 配置中心（含智谱 GLM 等一键预设）与四级异构模态自适应路由器，打造 Side Panel 键盘极速审核流与多轮多模态对话体验。',
+        sessionTip: '新会话 6 · 本项目最核心的差异化竞争力阶段',
+        deliverables: ['BYOK 模型配置中心（URL / Key / Model / Headers / ExtraBody + 连通性探测）', '四级异构模态路由引擎（Tier 1 原生视频 / Tier 2 关键帧图集 / Tier 3 故事板拼图 / Tier 4 纯文本兜底）', 'Side Panel 通用双视图工作台（结构化清单键盘审核流 + 自由富图文文档画布 + 截图马赛克编辑）', '多轮多模态 AI 对话区（含 Tool Calling 与 request_extra_frame 补帧）'],
+        keyLinks: [
+          { label: 'Vercel AI SDK Providers', url: 'https://ai-sdk.dev/docs/foundations/providers-and-models' },
+          { label: 'OpenAI-Compatible Provider', url: 'https://ai-sdk.dev/providers/openai-compatible-providers' },
+          { label: '智谱 GLM-4.6V (video_url 限制)', url: 'https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.6v' },
+          { label: 'Gemini Video Understanding', url: 'https://ai.google.dev/gemini-api/docs/generate-content/video-understanding' }
+        ],
+        checklist: [
+          '用户可在设置页自由新建/切换 Model Profile，手填任意 Base URL、API Key、Model ID（如智谱 https://open.bigmodel.cn/api/paas/v4 + glm-4.6v）、自定义 Headers 与 extraBody，并支持一键拉取 /models 与连通性测试',
+          'Background Service Worker 统一代理自定义 Base URL 请求并通过 chrome.permissions.request 按需申请域名权限，彻底解决浏览器 CORS 限制',
+          '四级异构模态路由引擎严格生效：Gemini 走 Files API/Inline 或省流抽帧；GLM-4.5V/4.6V 若走原生视频则严格隔离不同时传 image_url，超体积/格式不兼容时自动无缝降级 Tier 2 并给出 UI 提示；OpenAI/Grok 走 Tier 2；低多图限额模型走 Tier 3 拼图；纯文本模型走 Tier 4 且本地按时间戳自动绑定截图',
+          'Side Panel 支持 4 步进度条、录完补一句指令、流式卡片呈现、低置信度 (<0.75) 琥珀色高亮、J/K/Enter/X/E/Space 键盘审核与截图马赛克打码',
+          '多轮对话不限业务场景，支持按用户任意自然语言意图重构产出（如整理为走查清单、操作 SOP、竞品评审或测试文档等），支持工具调用更新内容、按需补抽帧与版本撤销'
+        ],
+        prompt: `请先阅读 AGENTS.md 与 docs/architecture-rfc.md，使用 superpowers 工作流执行 Stage 5：BYOK 自定义模型配置中心、四级异构模态路由引擎与 Side Panel 多轮工作台。
+
+【本阶段目标】
+1. 构建「自定义模型配置中心（BYOK Model Registry）」UI 与存储逻辑：
+   - 允许用户自由添加多个 Model Profile：配置名称、协议类型（openai_compatible / google_gemini / openai_native / xai_grok）、Base URL、API Key（本地存储，Ollama 可留空）、Model ID（支持手填或点击「拉取模型列表」调用 GET /models）、自定义 Headers、Extra Body（如智谱 GLM 的 {"thinking":{"type":"enabled"}}）；
+   - 提供一键预设模板：智谱 GLM-4.6V/5V-Turbo（https://open.bigmodel.cn/api/paas/v4）、Google Gemini 2.5 Pro、OpenAI GPT/Codex、xAI Grok、DeepSeek、本地 Ollama；
+   - 提供「角色分工」可选开关（默认单模型全包，高级模式可分别指定 ASR 模型 / 视觉拆解模型 / 推理整理模型）；
+   - 提供「连通性与能力探测」按钮，并允许用户手动覆写模型能力标签（supportsNativeVideo、supportsMixedVideoAndImage、supportsMultiImage、maxImagesPerTurn、supportsStructuredOutput、supportsToolCalling）；
+   - 所有自定义端点请求统一经由 Background Service Worker 转发，保存新 Base URL 时通过 chrome.permissions.request 申请最小化 origin 权限，避免 CORS 失败。
+2. 实现「四级异构模态自适应路由引擎（src/ai/modalityRouter.ts）」：
+   - Tier 1（原生视频直传）：适配 Gemini（<100MB Inline 或 Files API 上传换 fileUri）与智谱 GLM 等支持 video_url 的模型。**必须处理 GLM 官方限制**：当 supportsMixedVideoAndImage=false 时，请求体严禁混发 image_url，仅发视频 + 文本时间轴，事项卡片截图由本地按返回时间戳自动匹配；若视频体积超限、非支持格式或无可用上传通道，自动平滑降级到 Tier 2 并在 UI 提示原因。
+   - Tier 2（关键帧图集 + 转写剧本，全能默认）：适配 OpenAI/Codex、xAI Grok、长录屏下的 GLM/Gemini 等所有多图视觉模型；超长录屏按 5 分钟滑动窗口分批拆解并去重合并。
+   - Tier 3（故事板拼图压缩）：当 maxImagesPerTurn <= 4 时，自动调用 Stage 4 的 Contact Sheet 拼图器压缩图片数。
+   - Tier 4（纯文本兜底）：当 supportsMultiImage=false（如 DeepSeek-R1/纯文本模型）时，发送高精度转写 + DOM 语义树 + 报错栈 + 源码路径，并由本地按时间戳自动将高清截图挂载回对应事项卡片。
+   - 结构化输出降级：supportsStructuredOutput 支持 json_schema 时用 Vercel AI SDK generateObject/streamObject；不支持时自动降级为 json_object 或带 zod 校验重试的 Prompt JSON 解析。
+3. 构建 Side Panel 完整工作台（entrypoints/sidepanel/）：
+   - 录完过渡态：四步透明进度条 + “补充一句指令再分析”快捷输入框；
+   - 通用双视图输出画布（支持一键切换与用户自定义输出模板）：
+     * 视图 A（结构化清单模式，适配录屏走查/待办拆解）：紧凑卡片展示类型/优先级、标注截图缩略图（点击放大支持涂鸦与马赛克打码）、步骤细节、可选疑似代码位置徽章（区分「探针实测」与「AI 推理」）、用户原话与时间戳切片回放、低置信度 (<0.75) 琥珀色提醒，以及全键盘极速审核流（J/K 切换、Enter 确认、X 忽略、E 编辑、Space 播放 5 秒切片）；
+     * 视图 B（自由图文文档模式，适配 SOP 教程/竞品拆解/测试规格/复盘报告等任意文档）：实时渲染带标注截图的 Markdown 文档，支持局部编辑与手动从时间轴插入关键帧；
+   - 多轮多模态 AI 对话视图：支持按用户任意自然语言需求多轮改写与跨形态转换，支持通用 Tool Calling（update_item、merge_items、delete_item、update_document、request_extra_frame 补抽帧）及一步撤销。
+
+【验收标准】
+- 单元测试完整覆盖四级模态路由决策树（含 GLM 互斥隔离与超体积自动降级、低图数拼图、纯文本兜底、结构化输出降级）；
+- 在真实浏览器中使用至少 2 个不同能力的自定义模型（例如智谱 GLM-4.6V 与一个 OpenAI-Compatible 模型）跑通「录屏 → 拆解 → 键盘审核 → 多轮对话自由重构为不同形态图文文档」完整链路。`
+      },
+      {
+        id: 'stage-6',
+        num: 'Stage 6',
+        shortTitle: '下游交接协议与端到端验收',
+        title: 'Stage 6：下游 Agent 交接导出协议、端到端实测与打包发布',
+        summary: '构建通用的多形态导出引擎（Markdown+截图 ZIP 包、单文件离线 HTML、机读 JSON、一键复制给任意外部 Agent）与用户自定义模板导入/导出，完成多场景端到端回归测试与扩展打包。',
+        sessionTip: '新会话 7 · 真实场景全链路回归 + 产出可安装扩展包',
+        deliverables: ['一键复制 Markdown 交接指令（适配任意外部 Agent 或聊天工具）', '通用图文交付包 (.zip：DOCUMENT.md + data.json + screenshots/)', '单文件独立 HTML 图文报告（内嵌 Base64 截图，可离线分享）', '用户自定义输出模板管理 + 多场景端到端回归测试报告与发布构建'],
+        keyLinks: [
+          { label: 'Playwright Test Agents', url: 'https://playwright.dev/docs/test-agents' },
+          { label: 'Midscene.js (GitHub)', url: 'https://github.com/web-infra-dev/midscene' },
+          { label: 'Stagehand', url: 'https://www.browserbase.com/stagehand' }
+        ],
+        checklist: [
+          '一键复制（Ctrl+Shift+C）仅包含 confirmed / edited 状态的事项，且明确区分「探针实测源码路径」与「AI 推测路径」',
+          '支持按当前视图或所选输出模板灵活导出：清单模式仅导出已确认事项（含可选定位器与源码线索），文档模式导出完整图文 Markdown 与对应 screenshots/ 目录',
+          '导出的 .zip 解压后所有相对路径截图 100% 可打开，且无密码/Token 等敏感信息泄露',
+          '独立 HTML 报告内嵌 Base64 截图，可离线双击在浏览器打开供非研发同事审阅',
+          '完成多场景端到端回归（录屏走查吐槽+源码定位、桌面软件操作录屏、自定义模型生成图文 SOP/教程、多轮对话转为结构化测试规格等）并产出 WXT 生产压缩包'
+        ],
+        prompt: `请先阅读 AGENTS.md 与 docs/architecture-rfc.md，使用 superpowers 工作流执行 Stage 6：下游 Agent 交接导出协议、端到端实测与发布打包。
+
+【本阶段目标】
+1. 基于 jszip 在纯浏览器端实现通用、无场景绑死的 4 种导出形态（src/export/）：
+   - 形态 1（一键复制 Markdown，Ctrl+Shift+C）：适配粘贴给任意本地 Coding Agent / 外部 AI / 飞书 / Notion；清单模式下默认仅导出 confirmed / edited 条目并标明代码路径来源（「探针实测」vs「AI 推理」），文档模式下导出完整富图文 Markdown；
+   - 形态 2（通用图文交付包 .zip）：包含主文档 .md（使用 ./screenshots/frame_xx.png 相对路径引用所有标注截图）、完整机读 data.json（含时间轴、可选 DOM/Playwright 定位器、源码线索与结构化事项）以及 screenshots/ 高清截图目录——无论是交给研发修 Bug、交给自动化测试 Agent 执行，还是归档为产品 SOP 均开箱即用；
+   - 形态 3（独立单文件 HTML 报告）：内嵌 Base64 标注截图与筛选栏，发给产品/研发/运营/客户同事可直接离线双击打开；
+   - 形态 4（自定义输出模板管理）：支持用户保存、编辑、导入/导出自己的 Prompt 模板（OutputTemplatePreset），持续沉淀个人或团队的专属整理工作流。
+2. 补齐隐私最终防线：导出前自动执行一次敏感信息扫描提醒，确认不包含明文密码或未脱敏 Token。
+3. 执行 4 大核心端到端场景验证并记录测试报告（docs/e2e-verification-report.md）：
+   - 场景 A：常规网页边点边吐槽走查（验证悬浮条、暂停/继续、防误触取消、关键帧标注与键盘审核）；
+   - 场景 B：本地 React 19 / Vue 3 开发项目走查（验证源码路径、报错栈与失败接口精准关联）；
+   - 场景 C：桌面软件窗口录屏模式（验证 getDisplayMedia + 帧差法抽帧）；
+   - 场景 D：使用自定义配置的模型（如智谱 GLM 或 OpenAI-Compatible 中转）完成录屏后多轮自由对话，验证同一份录屏可无缝整理为多种不同形态的带图文档（例如：图文操作 SOP、功能测试规格包、体验评审报告）并成功导出无断图交付包。
+4. 运行 wxt zip 生成最终可安装/可发布的 MV3 扩展包，更新 README.md 使用与模型配置说明。
+
+【验收标准】
+- 全部单元测试与构建检查绿灯通过；
+- 导出的 .zip 与独立 HTML 报告在 Windows/macOS 实测打开无断图；
+- 4 大端到端场景均通过验收并附带真实测试记录。`
+      }
+    ];
+
+    // State Management
+    function loadState() {
+      const defaults = {
+        completedStages: {},
+        checkedCriteria: {},
+        routerSim: {
+          presetId: 'glm-4.6v',
+          baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+          modelId: 'glm-4.6v',
+          protocol: 'openai_compatible',
+          videoSupport: 'openai_video_url',
+          mixedVideoAndImage: false,
+          multiImage: true,
+          maxImages: 10,
+          nativeAudio: false,
+          durationMin: 4,
+          videoSizeMb: 28,
+          userPreference: 'auto_cost_saver'
+        }
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          completedStages: parsed.completedStages || {},
+          checkedCriteria: parsed.checkedCriteria || {},
+          routerSim: { ...defaults.routerSim, ...(parsed.routerSim || {}) }
+        };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors in restricted contexts
+      }
+    }
+
+    function getCurrentRoute() {
+      const hash = (window.location.hash || '#/overview').replace(/^#\/?/, '');
+      if (hash === 'model-router') return 'model-router';
+      if (STAGES.some((s) => s.id === hash)) return hash;
+      return 'overview';
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      if (!toast || !msgEl) return;
+      msgEl.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function copyText(text, label) {
+      const done = () => showToast(label || '已复制到剪贴板');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        cb();
+      } catch (e) {
+        showToast('复制失败，请手动选中复制');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function evaluateModalityRouting(sim) {
+      const estFrames = Math.max(4, Math.min(60, Math.round(sim.durationMin * 5)));
+      // Tier 4: Text-only
+      if (!sim.multiImage && sim.videoSupport === 'none') {
+        return {
+          tier: 'Tier 4',
+          tierName: '纯文本兜底管线（Text-Only Fallback）',
+          badgeClass: 'bg-slate-800 text-white',
+          borderClass: 'border-slate-300 bg-slate-50',
+          reason: '当前模型不支持图像与视频输入。系统自动抽取高精度语音转写 + DOM 语义树 + 报错栈 + React/Vue 源码路径送入模型拆解，再由插件本地按时间戳自动将高清截图挂载回事项卡片。',
+          fallbackTriggered: true,
+          asrStrategy: '强制开启语音转写（云端 Whisper 或本地 WebGPU Whisper）',
+          payloadPreview: `{
+  "endpoint": "${sim.baseUrl}/chat/completions",
+  "model": "${sim.modelId}",
+  "messages": [
+    { "role": "system", "content": "仅基于时间轴剧本、DOM 定位与源码线索拆解事项..." },
+    { "role": "user", "content": "[00:12] 语音: 点提交没反应\\n[00:13] Click: getByRole('button', {name:'提交'})\\n[00:13] Source: Checkout.tsx:84\\n[00:14] Network: POST /api/order -> 500" }
+  ]
+}`,
+          screenshotNote: '本地 Canvas 仍会生成高清标注截图，并在卡片渲染与导出 ZIP 时按时间戳自动绑定，纯文本模型依然能输出带图走查清单！'
+        };
+      }
+
+      // Tier 1: Native Video
+      if (sim.videoSupport === 'gemini_files_api' && sim.userPreference === 'prefer_native_video') {
+        const useInline = sim.videoSizeMb < 100;
+        return {
+          tier: 'Tier 1',
+          tierName: useInline ? '原生视频直传（Gemini Inline Data）' : '原生视频直传（Gemini Files API）',
+          badgeClass: 'bg-emerald-600 text-white',
+          borderClass: 'border-emerald-200 bg-emerald-50/60',
+          reason: useInline
+            ? `视频体积 ${sim.videoSizeMb} MB < 100 MB（符合 Gemini Inline 上限），可直接随时间轴事件剧本一并发送，且 Gemini 支持视频与额外标注截图混传。`
+            : `视频体积 ${sim.videoSizeMb} MB ≥ 100 MB，自动走 Gemini Files API 先上传换取 fileUri（支持 2GB 免费 / 20GB 付费），多轮对话中可零重复上传反复引用。`,
+          fallbackTriggered: false,
+          asrStrategy: '可选跳过外部 ASR（利用 Gemini 原生音画联合理解），或保留轻量转写用于 UI 原话高亮',
+          payloadPreview: `{
+  "protocol": "google_gemini",
+  "model": "${sim.modelId}",
+  "videoTransport": "${useInline ? 'inlineData (video/webm, <100MB)' : 'files.upload -> fileUri (<=2GB/20GB)'}",
+  "mixedImagesAllowed": true,
+  "parts": [
+    { "fileData": { "mimeType": "video/webm", "fileUri": "${useInline ? 'inline_base64' : 'https://generativelanguage.googleapis.com/v1beta/files/xxx'}" } },
+    { "text": "时间轴 DOM + 源码线索剧本 + 用户多轮指令..." }
+  ]
+}`,
+          screenshotNote: '模型返回每条事项的精确时间点后，本地 Offscreen Canvas 立即截取对应高清标注帧用于卡片展示与文档导出。'
+        };
+      }
+
+      if (sim.videoSupport === 'openai_video_url' && sim.userPreference === 'prefer_native_video') {
+        const tooBig = sim.videoSizeMb > 20 || sim.durationMin > 3;
+        if (!tooBig) {
+          return {
+            tier: 'Tier 1 (受限隔离)',
+            tierName: '原生视频直传（OpenAI-Compatible video_url 隔离模式）',
+            badgeClass: 'bg-indigo-600 text-white',
+            borderClass: 'border-indigo-200 bg-indigo-50/60',
+            reason: `视频时长 ${sim.durationMin} 分钟且体积 ${sim.videoSizeMb} MB 在安全阈值内，启用 video_url 直传。${!sim.mixedVideoAndImage ? '检测到该模型（如智谱 GLM-4.5V/4.6V）不支持同时理解视频与图像，已自动隔离：本轮请求严禁混发 image_url！' : ''}`,
+            fallbackTriggered: false,
+            asrStrategy: '强制开启 ASR 转写（补充视频中快速口语吐槽与中英混说代码词）',
+            payloadPreview: `{
+  "endpoint": "${sim.baseUrl}/chat/completions",
+  "model": "${sim.modelId}",
+  "messages": [{
+    "role": "user",
+    "content": [
+      { "type": "video_url", "video_url": { "url": "data:video/mp4;base64,... (或用户配置的临时签名URL)" } },
+      { "type": "text", "text": "时间轴转写 + DOM/源码线索（严格不混传 image_url）" }
+    ]
+  }]
+}`,
+            screenshotNote: '严格遵守 GLM 官方互斥限制：请求中不夹带图片；所有卡片缩略图与导出截图均由本地按模型返回的时间戳自动截取绑定。'
+          };
+        }
+        // Auto fallback from Tier 1 to Tier 2/3 when too large
+        if (sim.maxImages > 0 && sim.maxImages <= 4) {
+          const sheets = Math.ceil(estFrames / 4);
+          return {
+            tier: 'Tier 3 (自动降级)',
+            tierName: '故事板拼图压缩管线（Contact Sheet）',
+            badgeClass: 'bg-amber-600 text-white',
+            borderClass: 'border-amber-200 bg-amber-50/60',
+            reason: `虽然模型支持 video_url，但当前录屏 ${sim.durationMin} 分钟 / ${sim.videoSizeMb} MB 超过浏览器端直传安全阈值（≤3 分钟且 ≤20 MB），且单轮图片上限仅 ${sim.maxImages} 张，自动降级为 2×2 故事板拼图模式（约 ${sheets} 张拼图覆盖 ${estFrames} 个关键时刻）。`,
+            fallbackTriggered: true,
+            asrStrategy: '强制开启 ASR 转写（云端 Whisper 或本地 WebGPU Whisper）',
+            payloadPreview: `{
+  "endpoint": "${sim.baseUrl}/chat/completions",
+  "model": "${sim.modelId}",
+  "fallbackFrom": "Tier 1 (video size/duration exceeded)",
+  "content": [
+    { "type": "image_url", "image_url": { "url": "data:image/jpeg;base64,... [Sheet 1: 4 frames 2x2]" } },
+    { "type": "text", "text": "完整时间轴语音转写 + DOM/源码线索剧本" }
+  ]
+}`,
+            screenshotNote: '拼图仅用于压缩送入模型的图片张数；导出给测试 Agent 或展示在卡片中的仍是单张高清原图。'
+          };
+        }
+        return {
+          tier: 'Tier 2 (自动降级)',
+          tierName: '关键帧图集 + 语音剧本管线（Keyframe Atlas）',
+          badgeClass: 'bg-blue-600 text-white',
+          borderClass: 'border-blue-200 bg-blue-50/60',
+          reason: `录屏时长 ${sim.durationMin} 分钟 / ${sim.videoSizeMb} MB 超过浏览器端 video_url 直传安全阈值（≤3 分钟且 ≤20 MB），自动无缝降级为口喷鸡式「语音转写 + 关键帧图集（约 ${Math.min(estFrames, sim.maxImages)} 张/批次）」管线，避免网关超时并节省 80%+ Token。`,
+          fallbackTriggered: true,
+          asrStrategy: '强制开启 ASR 转写（云端 Whisper 或本地 WebGPU Whisper）',
+          payloadPreview: `{
+  "endpoint": "${sim.baseUrl}/chat/completions",
+  "model": "${sim.modelId}",
+  "fallbackFrom": "Tier 1 (video size/duration exceeded)",
+  "batches": ${Math.ceil(estFrames / Math.max(1, sim.maxImages))},
+  "content": [
+    { "type": "image_url", "image_url": { "url": "data:image/webp;base64,... [IMG_01 @ 00:13 含红圈标注]" } },
+    { "type": "text", "text": "时间对齐转写稿 + Playwright Locator + React/Vue 源码线索" }
+  ]
+}`,
+          screenshotNote: '每张关键帧已预绘点击红圈与时间戳角标；AI 如觉得某秒看不清，可在多轮对话中触发 request_extra_frame 补抽帧。'
+        };
+      }
+
+      // Tier 3: Low max images
+      if (sim.multiImage && sim.maxImages > 0 && sim.maxImages <= 4) {
+        const sheets = Math.ceil(estFrames / 4);
+        return {
+          tier: 'Tier 3',
+          tierName: '故事板拼图压缩管线（Contact Sheet）',
+          badgeClass: 'bg-amber-600 text-white',
+          borderClass: 'border-amber-200 bg-amber-50/60',
+          reason: `当前模型单轮图片上限较低（≤ ${sim.maxImages} 张）。Offscreen Canvas 自动将 ${estFrames} 个关键时刻按 2×2 网格拼接为约 ${sheets} 张带编号标题栏的高清故事板大图，在限额内保留完整时序视野。`,
+          fallbackTriggered: false,
+          asrStrategy: '强制开启 ASR 转写（云端 Whisper 或本地 WebGPU Whisper）',
+          payloadPreview: `{
+  "endpoint": "${sim.baseUrl}/chat/completions",
+  "model": "${sim.modelId}",
+  "gridLayout": "2x2 Contact Sheet (${sheets} sheets total)",
+  "content": [
+    { "type": "image_url", "image_url": { "url": "data:image/jpeg;base64,... [SHEET_01: 00:08 ~ 00:45]" } },
+    { "type": "text", "text": "时间轴语音转写 + DOM 定位器 + 报错与源码线索" }
+  ]
+}`,
+          screenshotNote: '故事板仅发给模型用于全局理解；本地卡片与导出文档均自动关联对应单张高清标注截图。'
+        };
+      }
+
+      // Tier 2: Default Golden Pipeline
+      const batches = Math.ceil(estFrames / Math.max(1, sim.maxImages || 12));
+      return {
+        tier: 'Tier 2 (推荐默认)',
+        tierName: '关键帧图集 + 语音转写 + DOM 源码剧本（黄金方案）',
+        badgeClass: 'bg-blue-600 text-white',
+        borderClass: 'border-blue-200 bg-blue-50/60',
+        reason: sim.videoSupport !== 'none'
+          ? `当前处于「省流高效优先」模式（继承口喷鸡范式）：不传整段 ${sim.videoSizeMb} MB 视频，而是抽取约 ${estFrames} 张带红圈标注的高清关键帧（分 ${batches} 批）+ 语音转写 + 源码探针剧本，兼顾极致精度与低 Token 成本。`
+          : `当前模型支持多图视觉（上限 ${sim.maxImages} 张/轮）但不支持原生视频。系统自动抽取约 ${estFrames} 张带点击红圈与时间戳角标的关键帧（分 ${batches} 批）配合语音转写与源码线索送入模型。`,
+        fallbackTriggered: false,
+        asrStrategy: '强制开启 ASR 转写（云端 Whisper 或本地 WebGPU Whisper）',
+        payloadPreview: `{
+  "endpoint": "${sim.baseUrl}/chat/completions",
+  "model": "${sim.modelId}",
+  "batches": ${batches},
+  "content": [
+    { "type": "image_url", "image_url": { "url": "data:image/webp;base64,... [IMG_01 @ 00:13]" } },
+    { "type": "image_url", "image_url": { "url": "data:image/webp;base64,... [IMG_02 @ 00:28]" } },
+    { "type": "text", "text": "时间对齐剧本：语音原话 + Playwright Locator + React/Vue 源码路径 + Console/Network 异常" }
+  ]
+}`,
+        screenshotNote: '支持在 Side Panel 多轮对话中通过 request_extra_frame(timestampMs) 工具按需从本地视频补抽任意一秒的高清帧。'
+      };
+    }
+
+    function updateProgressUI() {
+      const doneCount = STAGES.filter((s) => state.completedStages[s.id]).length;
+      const pct = Math.round((doneCount / STAGES.length) * 100);
+      const headerEl = document.getElementById('header-progress-text');
+      const pctEl = document.getElementById('sidebar-progress-pct');
+      const barEl = document.getElementById('sidebar-progress-bar');
+      if (headerEl) headerEl.textContent = `${doneCount} / ${STAGES.length}`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (barEl) barEl.style.width = `${pct}%`;
+    }
+
+    function renderSidebar(route) {
+      const nav = document.getElementById('sidebar-nav');
+      if (!nav) return;
+
+      const topLinks = [
+        { id: 'overview', label: '项目总览与阶段导航', icon: 'layout-dashboard' },
+        { id: 'model-router', label: '自定义模型与异构模态架构', icon: 'cpu', badge: '重点' }
+      ];
+
+      let html = `<div class="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">全局架构</div>`;
+      topLinks.forEach((item) => {
+        const active = route === item.id;
+        html += `
+          <a href="#/${item.id}" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${
+            active ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-700 hover:bg-slate-100'
+          }">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-blue-600' : 'text-slate-400'}"></i>
+              <span class="truncate">${item.label}</span>
+            </span>
+            ${item.badge ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold shrink-0">${item.badge}</span>` : ''}
+          </a>
+        `;
+      });
+
+      html += `<div class="px-2 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">分阶段独立提示词</div>`;
+      STAGES.forEach((stage) => {
+        const active = route === stage.id;
+        const done = !!state.completedStages[stage.id];
+        html += `
+          <a href="#/${stage.id}" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${
+            active ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-700 hover:bg-slate-100'
+          }">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-mono shrink-0 ${
+                done
+                  ? 'bg-emerald-100 text-emerald-700'
+                  : active
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 text-slate-500'
+              }">
+                ${done ? '✓' : stage.num.replace('Stage ', '')}
+              </span>
+              <span class="truncate">${stage.shortTitle}</span>
+            </span>
+          </a>
+        `;
+      });
+
+      nav.innerHTML = html;
+      updateProgressUI();
+    }
+
+    function renderOverview() {
+      const doneCount = STAGES.filter((s) => state.completedStages[s.id]).length;
+      return `
+        <div class="space-y-8 max-w-5xl mx-auto">
+          <!-- Hero -->
+          <section class="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-sm relative overflow-hidden">
+            <div class="relative z-10 max-w-3xl">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-blue-200 text-xs font-medium mb-4">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>面向 Codex + superpowers 的独立分阶段开发手册</span>
+              </div>
+              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight mb-3">录屏走查浏览器插件（Walkthrough Lens）</h1>
+              <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+                一款<strong>通用型「录屏 + 口述讲解 + 上下文采集 + 多模态 AI 自由整理」</strong>浏览器插件：吸收 <a href="https://github.com/AGIHunt/blurt" target="_blank" rel="noopener" class="underline text-blue-300 hover:text-white">口喷鸡 Blurt</a> 的低成本「转写+抽帧+键盘审核」底座，不把场景写死在单一用途——以<strong>录屏走查吐槽拆清单</strong>为首发核心场景，同时支持通过录制中口述、自定义模板或录完多轮对话，把同一份录屏自由整理为 SOP 操作手册、竞品拆解、功能测试规格、复盘文档或任意带标注截图的结构化交付物。
+              </p>
+              <div class="flex flex-wrap gap-3">
+                <a href="#/stage-0" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold transition-colors">
+                  <span>从 Stage 0 启动开发</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </a>
+                <a href="#/model-router" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors">
+                  <i data-lucide="cpu" class="w-4 h-4"></i>
+                  <span>查看自定义模型与异构模态方案</span>
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <!-- Ergonomic UX Pillars -->
+          <section>
+            <h2 class="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
+              <i data-lucide="hand-metal" class="w-5 h-5 text-blue-600"></i>
+              <span>人体工程学交互动线设计要点</span>
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="bg-white rounded-xl border border-slate-200 p-4">
+                <div class="text-xs font-semibold text-blue-600 mb-1">01 · 录制中零遮挡</div>
+                <div class="font-semibold text-slate-900 mb-1.5">Shadow DOM 底部磁吸胶囊</div>
+                <p class="text-xs text-slate-600 leading-relaxed">纯 px 单位免疫宿主网站 rem 缩放；实时 4 柱声波防“麦没开”焦虑；画笔圈选松手自动截帧并于 2.5 秒后渐隐；取消按钮隔离在最右侧并强制二次防误触确认。</p>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 p-4">
+                <div class="text-xs font-semibold text-emerald-600 mb-1">02 · 录完零跳转</div>
+                <div class="font-semibold text-slate-900 mb-1.5">Side Panel 键盘极速审核 + 多轮对话</div>
+                <p class="text-xs text-slate-600 leading-relaxed">左侧保持被测网页现场，右侧 Side Panel 提供「结构化清单审核视图（J/K/Enter/X/E/Space 全键盘流）」与「自由富图文文档画布」双视图，随时通过多轮对话按任意意图改写、插帧、重构输出形态。</p>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 p-4">
+                <div class="text-xs font-semibold text-indigo-600 mb-1">03 · 模型零绑死</div>
+                <div class="font-semibold text-slate-900 mb-1.5">BYOK 自定义端点 + 四级模态路由</div>
+                <p class="text-xs text-slate-600 leading-relaxed">支持用户自填任意 URL / Key / Model（如智谱 GLM-4.6V、Gemini、Grok、Codex、DeepSeek、Ollama），引擎按视频/多图/纯文本能力自动选路与平滑降级。</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Stages Grid -->
+          <section>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="layers" class="w-5 h-5 text-blue-600"></i>
+                <span>分阶段独立提示词子页面（点击进入）</span>
+              </h2>
+              <span class="text-xs font-mono text-slate-500">已完成 ${doneCount} / ${STAGES.length}</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${STAGES.map((stage) => {
+                const done = !!state.completedStages[stage.id];
+                const checkedNum = stage.checklist.filter((_, idx) => state.checkedCriteria[`${stage.id}-${idx}`]).length;
+                return `
+                  <a href="#/${stage.id}" class="group bg-white rounded-xl border ${done ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-200'} p-5 hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                    <div>
+                      <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700 group-hover:bg-blue-100 group-hover:text-blue-700'}">
+                          ${done ? '✓ ' : ''}${stage.num}
+                        </span>
+                        <span class="text-[11px] text-slate-400 font-mono">验收 ${checkedNum}/${stage.checklist.length}</span>
+                      </div>
+                      <h3 class="text-base font-bold text-slate-900 group-hover:text-blue-700 mb-1.5">${stage.shortTitle}</h3>
+                      <p class="text-xs text-slate-600 leading-relaxed">${stage.summary}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+                      <span class="text-slate-500 truncate">${stage.sessionTip}</span>
+                      <span class="text-blue-600 font-semibold inline-flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
+                        打开提示词 <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                      </span>
+                    </div>
+                  </a>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          <!-- Open Source Matrix -->
+          <section>
+            <h2 class="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
+              <i data-lucide="git-merge" class="w-5 h-5 text-blue-600"></i>
+              <span>开源生态调研与“缝合 / 魔改 / 参考”决策表</span>
+            </h2>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                      <th class="py-3 px-4 font-semibold">能力模块</th>
+                      <th class="py-3 px-4 font-semibold">开源项目 / 官方 API</th>
+                      <th class="py-3 px-4 font-semibold">协议</th>
+                      <th class="py-3 px-4 font-semibold">集成策略</th>
+                      <th class="py-3 px-4 font-semibold">工程落地与避坑说明</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${OPEN_SOURCE_MATRIX.map((row) => `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">${row.module}</td>
+                        <td class="py-3 px-4">
+                          <a href="${row.url}" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-medium inline-flex items-center gap-1">
+                            <span>${row.project}</span>
+                            <i data-lucide="external-link" class="w-3 h-3 shrink-0"></i>
+                          </a>
+                        </td>
+                        <td class="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">${row.license}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                          <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${row.strategy.includes('禁抄') ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700'}">${row.strategy}</span>
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-600 leading-relaxed">${row.note}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderModelRouter() {
+      const sim = state.routerSim;
+      const result = evaluateModalityRouting(sim);
+      const activePreset = MODEL_PRESETS.find((p) => p.id === sim.presetId);
+
+      return `
+        <div class="space-y-8 max-w-5xl mx-auto">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <a href="#/overview" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-blue-600 mb-2">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 返回项目总览
+              </a>
+              <h1 class="text-2xl font-bold text-slate-900">自定义模型配置（BYOK）与四级异构模态路由设计</h1>
+              <p class="text-sm text-slate-600 mt-1">解决「用户自填 GLM / Gemini / Grok / Codex / Ollama 等任意 URL+Key+Model」以及「不同模型对视频、多图、纯文本能力差异巨大」的核心工程方案。</p>
+            </div>
+          </div>
+
+          <!-- Interactive Simulator -->
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="sliders" class="w-4 h-4 text-blue-600"></i>
+                <h2 class="text-sm font-bold text-slate-900">交互式模型配置 & 模态路由决策模拟器</h2>
+              </div>
+              <span class="text-xs text-slate-500">切换模型预设或拖动录屏时长/体积，实时观察插件路由与自动降级逻辑</span>
+            </div>
+
+            <div class="p-5 space-y-6">
+              <!-- Preset Chips -->
+              <div>
+                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5">1. 选择一键预设模板（模拟插件设置页）</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  ${MODEL_PRESETS.map((p) => {
+                    const selected = sim.presetId === p.id;
+                    return `
+                      <button type="button" data-preset-id="${p.id}" class="preset-btn text-left p-3 rounded-xl border transition-all ${
+                        selected ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }">
+                        <div class="text-xs font-bold text-slate-900 truncate">${p.name}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">${p.badge}</div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+                ${activePreset ? `
+                  <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                    <span><strong class="text-slate-800">官方能力实测备注：</strong>${activePreset.notes}</span>
+                    <a href="${activePreset.docUrl}" target="_blank" rel="noopener" class="text-blue-600 hover:underline font-medium shrink-0 inline-flex items-center gap-1">
+                      ${activePreset.docLabel} <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </a>
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Controls Grid -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Left: User Custom Config + Capabilities -->
+                <div class="space-y-4">
+                  <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">2. 自定义端点参数与能力标签（支持手动覆写）</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label for="sim-baseurl" class="block text-xs font-medium text-slate-700 mb-1">Base URL</label>
+                      <input id="sim-baseurl" type="text" value="${escapeHtml(sim.baseUrl)}" class="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500" />
+                    </div>
+                    <div>
+                      <label for="sim-modelid" class="block text-xs font-medium text-slate-700 mb-1">Model ID</label>
+                      <input id="sim-modelid" type="text" value="${escapeHtml(sim.modelId)}" class="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500" />
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label for="sim-video" class="block text-xs font-medium text-slate-700 mb-1">原生视频能力</label>
+                      <select id="sim-video" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-blue-500">
+                        <option value="none" ${sim.videoSupport === 'none' ? 'selected' : ''}>不支持原生视频 (none)</option>
+                        <option value="openai_video_url" ${sim.videoSupport === 'openai_video_url' ? 'selected' : ''}>支持 OpenAI video_url (如 GLM)</option>
+                        <option value="gemini_files_api" ${sim.videoSupport === 'gemini_files_api' ? 'selected' : ''}>支持 Gemini Files/Inline API</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="sim-pref" class="block text-xs font-medium text-slate-700 mb-1">用户处理偏好</label>
+                      <select id="sim-pref" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-blue-500">
+                        <option value="auto_cost_saver" ${sim.userPreference === 'auto_cost_saver' ? 'selected' : ''}>省流高效优先（口喷鸡默认）</option>
+                        <option value="prefer_native_video" ${sim.userPreference === 'prefer_native_video' ? 'selected' : ''}>原生视频精细优先（支持时直传）</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-3 pt-1">
+                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+                      <input id="sim-multi-img" type="checkbox" ${sim.multiImage ? 'checked' : ''} class="rounded text-blue-600" />
+                      <span>支持多图视觉 (image_url)</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+                      <input id="sim-mixed" type="checkbox" ${sim.mixedVideoAndImage ? 'checked' : ''} class="rounded text-blue-600" />
+                      <span>允许同传视频+图像</span>
+                    </label>
+                  </div>
+
+                  <div class="space-y-3 pt-1">
+                    <div>
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-700 font-medium">单轮最大图片数限制</span>
+                        <span class="font-mono font-semibold text-blue-700">${sim.maxImages} 张</span>
+                      </div>
+                      <input id="sim-max-img" type="range" min="0" max="24" step="1" value="${sim.maxImages}" class="w-full accent-blue-600" />
+                    </div>
+                    <div>
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-700 font-medium">模拟录屏时长</span>
+                        <span class="font-mono font-semibold text-blue-700">${sim.durationMin} 分钟</span>
+                      </div>
+                      <input id="sim-duration" type="range" min="1" max="25" step="1" value="${sim.durationMin}" class="w-full accent-blue-600" />
+                    </div>
+                    <div>
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-700 font-medium">模拟视频文件体积</span>
+                        <span class="font-mono font-semibold text-blue-700">${sim.videoSizeMb} MB</span>
+                      </div>
+                      <input id="sim-size" type="range" min="2" max="200" step="2" value="${sim.videoSizeMb}" class="w-full accent-blue-600" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right: Live Decision Output -->
+                <div class="space-y-4">
+                  <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">3. 路由器实时决策结果</div>
+                  <div class="rounded-xl border p-4 space-y-3 ${result.borderClass}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold ${result.badgeClass}">${result.tier}</span>
+                      ${result.fallbackTriggered ? `<span class="text-[11px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">已触发安全降级保护</span>` : `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">最优直达路径</span>`}
+                    </div>
+                    <div class="text-sm font-bold text-slate-900">${result.tierName}</div>
+                    <p class="text-xs text-slate-700 leading-relaxed">${result.reason}</p>
+                    <div class="pt-2 border-t border-slate-200/70 space-y-1.5 text-xs">
+                      <div><strong class="text-slate-800">语音转写策略：</strong><span class="text-slate-600">${result.asrStrategy}</span></div>
+                      <div><strong class="text-slate-800">截图绑定机制：</strong><span class="text-slate-600">${result.screenshotNote}</span></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="text-xs font-semibold text-slate-700 mb-1.5">生成的请求载荷结构预览</div>
+                    <pre class="bg-slate-900 text-slate-100 text-[11px] p-3.5 rounded-xl overflow-x-auto leading-relaxed">${escapeHtml(result.payloadPreview)}</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Deep Architectural Details -->
+          <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-2.5">
+              <div class="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <i data-lucide="shield-alert" class="w-4 h-4 text-rose-600"></i>
+                <span>为什么“支持视频的模型”依然不能无脑传视频？</span>
+              </div>
+              <ul class="text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
+                <li><strong>本地 Blob 无公网 URL</strong>：Chrome 录屏产出的 WebM 存在本地 IndexedDB 中；智谱 GLM 等 OpenAI 兼容接口的 <code class="text-slate-800">video_url</code> 通常面向公网链接或较小 Base64，直接传几十 MB 视频极易触发 413 载荷超限或网关超时。</li>
+                <li><strong>官方互斥模态限制</strong>：智谱 <a href="https://docs.bigmodel.cn/cn/guide/models/vlm/glm-4.5v" target="_blank" rel="noopener" class="text-blue-600 hover:underline">GLM-4.5V 文档</a>明确说明「不支持同时理解文件、视频和图像」，因此若启用视频直传，路由器必须剥离同请求中的 <code class="text-slate-800">image_url</code>。</li>
+                <li><strong>小字清晰度与 Token 成本</strong>：高压缩视频在低帧率抽样下容易糊掉界面小字，反而导致代码路径与表单文案 OCR 准确率低于「事件触发高清关键帧」。</li>
+              </ul>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-2.5">
+              <div class="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <i data-lucide="globe-lock" class="w-4 h-4 text-blue-600"></i>
+                <span>Chrome MV3 自定义 Base URL 跨域与安全工程方案</span>
+              </div>
+              <ul class="text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
+                <li><strong>Background 统一代理</strong>：禁止在 Content Script 发起模型请求（必遭宿主网页 CORS 拦截）；所有自定义 Base URL 请求统一通过 Background Service Worker 发起流式 fetch。</li>
+                <li><strong>按需动态域名授权</strong>：用户保存新的自定义 URL（如 <code class="text-slate-800">https://open.bigmodel.cn/api/paas/v4</code> 或内网中转站）时，调用 <code class="text-slate-800">chrome.permissions.request</code> 仅申请该 Origin 权限，最小权限更安全。</li>
+                <li><strong>结构化输出三层兜底</strong>：优先 <code class="text-slate-800">json_schema</code> → 降级 <code class="text-slate-800">json_object</code> → 降级 Prompt + <code class="text-slate-800">zod</code> 校验自动重试，保证所有自定义中转站与开源模型都能稳定输出结构化清单。</li>
+              </ul>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderStagePage(stageId) {
+      const idx = STAGES.findIndex((s) => s.id === stageId);
+      const stage = STAGES[idx];
+      if (!stage) return renderOverview();
+
+      const prevStage = idx > 0 ? STAGES[idx - 1] : null;
+      const nextStage = idx < STAGES.length - 1 ? STAGES[idx + 1] : null;
+      const isDone = !!state.completedStages[stage.id];
+      const checkedCount = stage.checklist.filter((_, i) => state.checkedCriteria[`${stage.id}-${i}`]).length;
+
+      return `
+        <div class="space-y-6 max-w-4xl mx-auto">
+          <!-- Breadcrumb & Actions -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <a href="#/overview" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-blue-600">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> 返回项目总览
+            </a>
+            <div class="flex items-center gap-2">
+              ${prevStage ? `<a href="#/${prevStage.id}" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50">← ${prevStage.num}</a>` : ''}
+              ${nextStage ? `<a href="#/${nextStage.id}" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50">${nextStage.num} →</a>` : ''}
+            </div>
+          </div>
+
+          <!-- Stage Header Card -->
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="space-y-2 max-w-2xl">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-blue-100 text-blue-700">${stage.num}</span>
+                  <span class="text-xs text-slate-500">${stage.sessionTip}</span>
+                </div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">${stage.title}</h1>
+                <p class="text-sm text-slate-600 leading-relaxed">${stage.summary}</p>
+              </div>
+
+              <button id="toggle-stage-done-btn" type="button" data-stage-id="${stage.id}" class="px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors shrink-0 ${
+                isDone ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }">
+                <i data-lucide="${isDone ? 'check-circle-2' : 'circle'}" class="w-4 h-4"></i>
+                <span>${isDone ? '本阶段已完成' : '标记为已完成'}</span>
+              </button>
+            </div>
+
+            <!-- Deliverables & Reference Links -->
+            <div class="mt-5 pt-5 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">本阶段关键产出物</div>
+                <ul class="space-y-1.5 text-xs text-slate-700">
+                  ${stage.deliverables.map((d) => `<li class="flex items-start gap-2"><i data-lucide="file-code-2" class="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5"></i><span>${d}</span></li>`).join('')}
+                </ul>
+              </div>
+              <div>
+                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">本阶段核心参考链接</div>
+                <div class="flex flex-wrap gap-2">
+                  ${stage.keyLinks.map((l) => `
+                    <a href="${l.url}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-blue-700 hover:border-blue-400 hover:bg-blue-50 transition-colors">
+                      <span>${l.label}</span>
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </a>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Copyable Prompt Card -->
+          <section class="bg-slate-900 rounded-2xl overflow-hidden shadow-sm">
+            <div class="px-5 py-3.5 bg-slate-800/90 border-b border-slate-700 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2 text-white">
+                <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+                <span class="text-sm font-semibold">可直接粘贴给本地 Agent（新会话）的完整 Prompt</span>
+                <span class="text-[11px] font-mono text-slate-400">${stage.prompt.length} 字</span>
+              </div>
+              <button id="copy-prompt-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>一键复制 Prompt</span>
+              </button>
+            </div>
+            <div class="p-5 overflow-x-auto">
+              <pre id="stage-prompt-content" class="prompt-box text-xs sm:text-[13px] text-slate-100 font-mono">${escapeHtml(stage.prompt)}</pre>
+            </div>
+          </section>
+
+          <!-- Interactive Acceptance Checklist -->
+          <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-600"></i>
+                <span>本阶段可验证验收门禁（勾选即保存）</span>
+              </h2>
+              <span class="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full ${checkedCount === stage.checklist.length ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                ${checkedCount} / ${stage.checklist.length} 通过
+              </span>
+            </div>
+            <div class="space-y-2.5">
+              ${stage.checklist.map((item, i) => {
+                const key = `${stage.id}-${i}`;
+                const checked = !!state.checkedCriteria[key];
+                return `
+                  <label class="flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                    checked ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 hover:bg-slate-50'
+                  }">
+                    <input type="checkbox" data-criteria-key="${key}" ${checked ? 'checked' : ''} class="criteria-checkbox mt-0.5 rounded text-emerald-600" />
+                    <span class="text-xs sm:text-sm leading-relaxed ${checked ? 'text-slate-500 line-through' : 'text-slate-800'}">${item}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          <!-- Bottom Navigation -->
+          <div class="flex items-center justify-between pt-2 pb-6">
+            ${prevStage
+              ? `<a href="#/${prevStage.id}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:border-blue-400">
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i> 上一阶段：${prevStage.shortTitle}
+                </a>`
+              : `<a href="#/overview" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:border-blue-400">
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i> 返回总览
+                </a>`
+            }
+            ${nextStage
+              ? `<a href="#/${nextStage.id}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-xs sm:text-sm font-semibold transition-colors">
+                  下一阶段：${nextStage.shortTitle} <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </a>`
+              : `<a href="#/overview" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition-colors">
+                  全部阶段浏览完毕 · 返回总览 <i data-lucide="check" class="w-4 h-4"></i>
+                </a>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function bindPageEvents(route) {
+      if (route === 'model-router') {
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const preset = MODEL_PRESETS.find((p) => p.id === btn.dataset.presetId);
+            if (!preset) return;
+            state.routerSim = {
+              ...state.routerSim,
+              presetId: preset.id,
+              baseUrl: preset.baseUrl,
+              modelId: preset.modelId,
+              protocol: preset.protocol,
+              videoSupport: preset.videoSupport,
+              mixedVideoAndImage: preset.mixedVideoAndImage,
+              multiImage: preset.multiImage,
+              maxImages: preset.maxImages,
+              nativeAudio: preset.nativeAudio
+            };
+            saveState();
+            renderApp();
+          });
+        });
+
+        const bindInput = (id, key, transform = (v) => v, eventName = 'input') => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener(eventName, (e) => {
+            state.routerSim[key] = transform(e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+            if (key === 'baseUrl' || key === 'modelId') state.routerSim.presetId = '';
+            saveState();
+            renderApp();
+          });
+        };
+
+        bindInput('sim-baseurl', 'baseUrl', (v) => v, 'change');
+        bindInput('sim-modelid', 'modelId', (v) => v, 'change');
+        bindInput('sim-video', 'videoSupport', (v) => v, 'change');
+        bindInput('sim-pref', 'userPreference', (v) => v, 'change');
+        bindInput('sim-multi-img', 'multiImage', Boolean, 'change');
+        bindInput('sim-mixed', 'mixedVideoAndImage', Boolean, 'change');
+        bindInput('sim-max-img', 'maxImages', Number, 'input');
+        bindInput('sim-duration', 'durationMin', Number, 'input');
+        bindInput('sim-size', 'videoSizeMb', Number, 'input');
+      }
+
+      if (route.startsWith('stage-')) {
+        const stage = STAGES.find((s) => s.id === route);
+        const copyBtn = document.getElementById('copy-prompt-btn');
+        if (copyBtn && stage) {
+          copyBtn.addEventListener('click', () => {
+            copyText(stage.prompt, `已复制 ${stage.num} 完整 Prompt`);
+          });
+        }
+
+        const doneBtn = document.getElementById('toggle-stage-done-btn');
+        if (doneBtn && stage) {
+          doneBtn.addEventListener('click', () => {
+            state.completedStages[stage.id] = !state.completedStages[stage.id];
+            saveState();
+            renderApp();
+            showToast(state.completedStages[stage.id] ? `${stage.num} 已标记为完成` : `${stage.num} 已取消完成标记`);
+          });
+        }
+
+        document.querySelectorAll('.criteria-checkbox').forEach((cb) => {
+          cb.addEventListener('change', (e) => {
+            const key = e.target.dataset.criteriaKey;
+            state.checkedCriteria[key] = e.target.checked;
+            saveState();
+            renderApp();
+          });
+        });
+      }
+    }
+
+    function closeMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (sidebar) sidebar.classList.add('-translate-x-full');
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    function renderApp() {
+      const route = getCurrentRoute();
+      renderSidebar(route);
+      const main = document.getElementById('app-main');
+      if (!main) return;
+
+      if (route === 'overview') {
+        main.innerHTML = renderOverview();
+      } else if (route === 'model-router') {
+        main.innerHTML = renderModelRouter();
+      } else {
+        main.innerHTML = renderStagePage(route);
+      }
+
+      bindPageEvents(route);
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const menuBtn = document.getElementById('mobile-menu-btn');
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const resetBtn = document.getElementById('reset-progress-btn');
+
+      if (menuBtn && sidebar && backdrop) {
+        menuBtn.addEventListener('click', () => {
+          sidebar.classList.toggle('-translate-x-full');
+          backdrop.classList.toggle('hidden');
+        });
+        backdrop.addEventListener('click', closeMobileSidebar);
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          state.completedStages = {};
+          state.checkedCriteria = {};
+          saveState();
+          renderApp();
+          showToast('已重置全部阶段勾选进度');
+        });
+      }
+
+      window.addEventListener('hashchange', () => {
+        closeMobileSidebar();
+        renderApp();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      renderApp();
+    });
+  </script>
+</body>
+</html>

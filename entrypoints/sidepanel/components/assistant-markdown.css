@@ -1,0 +1,81 @@
+/* ══════════════════════════════════════════════
+   Markdown 正文渲染样式
+   ══════════════════════════════════════════════ */
+.md-body {
+  font-size: var(--font-size-body);
+  color: var(--text-primary);
+  line-height: 1.65;
+  word-break: break-word;
+}
+.md-body p { margin: 0 0 8px; }
+.md-body p:last-child { margin-bottom: 0; }
+.md-body strong { font-weight: 600; }
+.md-body em { font-style: italic; }
+.md-body h1,.md-body h2,.md-body h3,.md-body h4 {
+  font-weight: 600; line-height: 1.3; margin: 12px 0 6px;
+  color: var(--text-primary);
+}
+.md-body h1 { font-size: var(--font-size-title); }
+.md-body h2 { font-size: var(--font-size-heading); }
+.md-body h3,.md-body h4 { font-size: var(--font-size-ui); }
+.md-body ul,.md-body ol { padding-left: 18px; margin: 6px 0; }
+.md-body ul { list-style: disc; }
+.md-body ol { list-style: decimal; }
+.md-body li { margin-bottom: 4px; }
+.md-body code {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  color: var(--accent-text);
+}
+.md-code-block {
+  position: relative;
+  background: oklch(10% 0.005 265);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin: 8px 0;
+}
+.md-body pre {
+  padding: 28px 14px 12px;
+  overflow-x: auto;
+  margin: 0;
+}
+.md-body pre code {
+  background: transparent;
+  color: oklch(88% 0.012 265);
+  padding: 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.md-table-scroll { overflow-x: auto; }
+.md-copy-btn {
+  position: absolute;
+  top: 6px; right: 8px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  background: rgba(255,255,255,0.1);
+  color: oklch(90% 0.012 265);
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 150ms;
+}
+.md-copy-btn:hover { background: rgba(255,255,255,0.2); }
+.md-body blockquote {
+  border-left: 3px solid var(--accent);
+  padding: 4px 10px;
+  margin: 6px 0;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+.md-body table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.md-body th,.md-body td {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+.md-body th { background: var(--surface-sunken); font-weight: 600; }
+.md-body a { color: var(--accent-text); text-decoration: underline; }

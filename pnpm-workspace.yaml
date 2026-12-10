@@ -1,0 +1,10 @@
+allowBuilds:
+  onnxruntime-node: false
+  protobufjs: false
+minimumReleaseAgeExclude:
+  - '@types/react@19.3.3'
+  - '@vitest/coverage-v8@5.1.2'
+  - '@vitest/mocker@5.1.2'
+  - '@vitest/spy@5.1.2'
+  - vitest@5.1.2
+  - marked@18.4.0

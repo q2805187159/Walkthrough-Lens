@@ -1,0 +1,12 @@
+node_modules/
+.output/
+.superpowers/
+.env*
+*.local
+dist/
+.wxt/
+coverage/
+test-results/
+.e2e-profile/
+.omx/
+.worktrees/
