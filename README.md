@@ -34,6 +34,10 @@
 └──────────────┘   └───────────────────┘   └──────────────────┘
 ```
 
+**30 秒真机演示**（真实录制链路：popup 发起 → 悬浮胶囊打点 → 自动处理 → 工作台报告）：
+
+![Walkthrough Lens 真机演示：录制走查并整理为带截图的报告](docs/media/demo-recording.gif)
+
 ## 🌟 核心特性
 
 - **🎥 悬浮胶囊 + 键盘极速流**——录屏时不离开当前页面：悬浮胶囊控制开始/暂停/标记，全局快捷键 `Alt+Shift+R / P / M` 随手打点。
@@ -239,7 +243,7 @@ pnpm license:check  # 依赖许可证审计（零 GPL 白名单）
 
 ## 🤝 参与贡献
 
-欢迎 PR！流程：Fork → 分支 → 改动（行为变更请先写测试）→ `pnpm lint && pnpm typecheck && pnpm test && pnpm build` 全绿 → 提交（Conventional Commits）→ Pull Request。较大的变更建议先开 Issue 对齐方向。
+欢迎 PR！流程与门禁详见 [CONTRIBUTING.md](CONTRIBUTING.md)：Fork → 分支 → 改动（行为变更请先写测试）→ `pnpm lint && pnpm typecheck && pnpm test` 全绿 → 提交（Conventional Commits）→ Pull Request。较大的变更建议先开 Issue 对齐方向。安全漏洞请走 [SECURITY.md](SECURITY.md) 的私密报告通道。
 
 ## 📄 License
 

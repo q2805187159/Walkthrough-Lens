@@ -35,6 +35,10 @@ Filing a bug, verifying a feature, writing an SOP, or compiling a competitive UX
 └──────────────┘   └───────────────────┘   └──────────────────┘
 ```
 
+**30-second live demo** (real recording pipeline: popup launch → floating-pill marks → auto processing → workbench report):
+
+![Walkthrough Lens live demo: record a walkthrough and assemble an annotated report](docs/media/demo-recording.gif)
+
 ## 🌟 Key Features
 
 - **🎥 Floating pill + keyboard-first flow** — never leave the page you are testing: the floating pill controls record/pause/mark, with global hotkeys `Alt+Shift+R / P / M`.
@@ -240,7 +244,7 @@ Ideas? [Open an issue](../../issues) to discuss.
 
 ## 🤝 Contributing
 
-PRs welcome! Flow: fork → branch → change (behavior changes need a test first) → `pnpm lint && pnpm typecheck && pnpm test && pnpm build` all green → commit (Conventional Commits) → pull request. For larger changes, please open an issue first to align on direction.
+PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for the full flow and gates: fork → branch → change (behavior changes need a test first) → `pnpm lint && pnpm typecheck && pnpm test` green → commit (Conventional Commits) → pull request. For larger changes, please open an issue first to align on direction. Report security vulnerabilities privately via [SECURITY.md](SECURITY.md).
 
 ## 📄 License
 
