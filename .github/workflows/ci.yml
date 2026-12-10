@@ -27,6 +27,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Prepare WXT types (generates .wxt/tsconfig.json)
+        run: pnpm exec wxt prepare
+
       - name: Lint
         run: pnpm lint
 
